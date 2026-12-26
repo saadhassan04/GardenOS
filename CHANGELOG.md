@@ -15,13 +15,19 @@ Database schema versions are tracked independently in [DATABASE.md](DATABASE.md)
 ## [Unreleased]
 
 ### Changed
+- **Simpler app** (app 1.6.0-dev.19): the same five places on phone and computer
+  (Today, Plants, Kitchen, Dashboard, More), and More in two short groups. Today
+  shows one card per place with one button to water it; plants unfold on request,
+  and plants with no history sit last. Plant pages lead with Water, Feed, Photo and
+  Note, show history next, and skip empty details. Records shows a watering round as
+  one line that unfolds.
 - **Dashboard redesigned** (app 1.6.0-dev.18): four headline numbers with context,
   then care charts, the most overdue plants, tasks, harvests and photos in even
   rows. Charts name their days and show each day's count on hover or tap; the
-  calendar's rows are real weekdays. Now in the computer's sidebar. Quick actions
+  calendar's rows are real weekdays. Quick actions
   and Platform status are off by default (Customize brings them back).
-- **Today on a computer** (app 1.6.0-dev.18): the summary is one band and plants to
-  water sit two across, so the page needs far less scrolling. The phone keeps its layout.
+- **Today on a computer** (app 1.6.0-dev.18): plants to
+  water sit two across, so the page needs far less scrolling.
 
 ### Added
 - **Records page** (app 1.6.0-dev.17): in the computer's sidebar, and under More on

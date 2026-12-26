@@ -60,19 +60,6 @@ export function renderSettingsPage() {
       ]),
     ]),
     notificationsSection(),
-    section('Garden setup', [
-      el(
-        'div',
-        { className: 'status-row' },
-        el('span', {}, 'Garden locations'),
-        el('a', { href: '#/locations' }, 'Manage'),
-      ),
-      el(
-        'p',
-        { className: 'text-small text-muted' },
-        'Care profiles are assigned on each plant’s edit form; Karachi presets are built in.',
-      ),
-    ]),
     backupSection(),
     storageSection(),
     section('About', [
@@ -456,7 +443,7 @@ function notificationsSection() {
     el(
       'p',
       { className: 'text-small text-muted' },
-      'GardenOS has no servers, so notifications fire when the app opens or is in use; the badge on the Tasks tab always shows the due count.',
+      'GardenOS has no servers, so notifications fire when the app opens or is in use; the badge on the Today tab always shows the due count.',
     ),
     actionRow,
   ]);

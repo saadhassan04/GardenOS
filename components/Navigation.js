@@ -15,7 +15,6 @@ import { APP_NAME } from '../config/constants.js';
  * @property {string} label
  * @property {string} path route path, e.g. "/settings"
  * @property {string} icon sprite symbol id
- * @property {boolean} [wide] sidebar only; hidden in the phone's bottom bar
  */
 
 /**
@@ -39,18 +38,18 @@ export function mountNavigation(container, items) {
   const links = items.map((item) =>
     el(
       'a',
-      { className: `nav-item${item.wide ? ' nav-item--wide' : ''}`, href: `#${item.path}` },
+      { className: 'nav-item', href: `#${item.path}` },
       svgIcon(item.icon, { className: 'nav-item__icon' }),
       el('span', {}, item.label),
     ),
   );
   container.append(...links);
 
-  // Due-task count badge (FR-4.5 fallback inbox): rides the Tasks item.
-  const tasksIndex = items.findIndex((item) => item.path === '/tasks');
-  if (tasksIndex !== -1) {
+  // Due-task count badge (FR-4.5 fallback inbox): rides Today, which lists those tasks.
+  const todayIndex = items.findIndex((item) => item.path === '/');
+  if (todayIndex !== -1) {
     const badge = el('span', { className: 'nav-badge', hidden: '' });
-    links[tasksIndex].append(badge);
+    links[todayIndex].append(badge);
     bus.on('tasks:badge', ({ count }) => {
       if (count > 0) {
         badge.textContent = String(count);
@@ -63,10 +62,10 @@ export function mountNavigation(container, items) {
 
   const syncActive = () => {
     const path = currentPath();
+    const own = items.findIndex((item) => path === item.path || (item.path !== '/' && path.startsWith(`${item.path}/`)));
+    const active = own === -1 ? items.length - 1 : own; // pages without a slot are reached through More, the last one
     items.forEach((item, index) => {
-      const isActive =
-        item.path === '/' ? path === '/' : path === item.path || path.startsWith(`${item.path}/`);
-      if (isActive) {
+      if (index === active) {
         links[index].setAttribute('aria-current', 'page');
       } else {
         links[index].removeAttribute('aria-current');

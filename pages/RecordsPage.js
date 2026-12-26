@@ -133,34 +133,33 @@ function journalView() {
         : 'Nothing logged yet. Log care from Today, or use Catch up for past days.'));
       return;
     }
-    let day = '';
+    const slots = [];
     const list = el('div', { className: 'card journal' });
+    let day = '';
+    let rounds = new Map(); // this day's plain entries by type: nine waterings read as one round
     for (const row of rows.slice(0, shown)) {
-      const date = new Date(row.occurredAt);
-      const label = dayLabel(date);
+      const label = dayLabel(new Date(row.occurredAt));
       if (label !== day) {
         day = label;
+        rounds = new Map();
         list.append(el('h2', { className: 'journal__day' }, label));
       }
-      list.append(
-        el(
-          'div',
-          { className: 'journal__row' },
-          el('span', { className: 'text-small text-muted' }, date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })),
-          el('span', { className: 'journal__what' }, svgIcon(EVENT_TYPES[row.type]?.icon ?? 'note', { size: 18, className: 'timeline__icon' }), row.label),
-          el('a', { href: `#/plants/${row.plantId}` }, row.plantName),
-          el('span', { className: 'journal__details text-muted' }, row.details),
-          LINKED_EVENT_TYPES.includes(row.type)
-            ? el('span', {})
-            : el('button', {
-              type: 'button',
-              className: 'btn btn--ghost journal__remove',
-              'aria-label': `Remove ${row.label} of ${row.plantName}`,
-              title: 'Remove this entry',
-              onClick: () => logWithUndo(() => deleteEvent(row.id), `Removed: ${row.label}, ${row.plantName}`, () => restoreEvent(row.id)),
-            }, '✕'),
-        ),
-      );
+      const plain = !row.details && !LINKED_EVENT_TYPES.includes(row.type);
+      const round = plain ? rounds.get(row.type) : null;
+      if (round) {
+        round.push(row);
+        continue;
+      }
+      const slot = el('div', {});
+      const entries = [row];
+      if (plain) {
+        rounds.set(row.type, entries);
+      }
+      slots.push([slot, entries, `${label}:${row.type}`]);
+      list.append(slot);
+    }
+    for (const [slot, entries, key] of slots) {
+      slot.append(entries.length > 1 ? roundOf(entries, key) : journalRow(entries[0]));
     }
     region.append(list);
     if (rows.length > shown) {
@@ -177,10 +176,19 @@ function journalView() {
       'div',
       { className: 'records-bar' },
       el('input', { type: 'search', className: 'field__control', placeholder: 'Search notes, products, plants…', 'aria-label': 'Search the journal', onInput: (event) => set('search')(event.target.value) }),
-      plantSelect,
-      select('Type', [['', 'All types'], ...Object.entries(EVENT_TYPES).map(([key, spec]) => [key, spec.label])], '', set('type')),
-      dateInput('from', 'From'),
-      dateInput('to', 'To'),
+      el(
+        'details',
+        { className: 'filter-details' },
+        el('summary', { className: 'btn' }, 'Filters'),
+        el(
+          'div',
+          { className: 'filter-details__body' },
+          plantSelect,
+          select('Type', [['', 'All types'], ...Object.entries(EVENT_TYPES).map(([key, spec]) => [key, spec.label])], '', set('type')),
+          dateInput('from', 'From'),
+          dateInput('to', 'To'),
+        ),
+      ),
     ),
     el('div', { className: 'records-bar records-bar--foot' }, summary, exportButton(() => exportCsv('journal', [
       ['Date', 'Time', 'Plant', 'Type', 'Details'],
@@ -190,6 +198,47 @@ function journalView() {
       }),
     ]))),
     region,
+  );
+}
+
+const openRounds = new Set(); // rounds the user unfolded, kept across repaints
+const typeIcon = (row) => svgIcon(EVENT_TYPES[row.type]?.icon ?? 'note', { size: 18, className: 'timeline__icon' });
+
+/** Many plants, same care, same day: one line that unfolds. */
+function roundOf(entries, key) {
+  const names = [...new Set(entries.map((row) => row.plantName))];
+  const node = el(
+    'details',
+    { className: 'journal__round', open: openRounds.has(key) ? '' : null },
+    el(
+      'summary',
+      {},
+      el('span', { className: 'journal__what' }, typeIcon(entries[0]), `${entries[0].label} · ${names.length} ${names.length === 1 ? 'plant' : 'plants'}`),
+      el('span', { className: 'text-small text-muted journal__names' }, names.join(', ')),
+    ),
+    ...entries.map(journalRow),
+  );
+  node.addEventListener('toggle', () => openRounds[node.open ? 'add' : 'delete'](key));
+  return node;
+}
+
+function journalRow(row) {
+  return el(
+    'div',
+    { className: 'journal__row' },
+    el('span', { className: 'text-small text-muted' }, new Date(row.occurredAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })),
+    el('span', { className: 'journal__what' }, typeIcon(row), row.label),
+    el('a', { href: `#/plants/${row.plantId}` }, row.plantName),
+    el('span', { className: 'journal__details text-muted' }, row.details),
+    LINKED_EVENT_TYPES.includes(row.type)
+      ? el('span', {})
+      : el('button', {
+        type: 'button',
+        className: 'btn btn--ghost journal__remove',
+        'aria-label': `Remove ${row.label} of ${row.plantName}`,
+        title: 'Remove this entry',
+        onClick: () => logWithUndo(() => deleteEvent(row.id), `Removed: ${row.label}, ${row.plantName}`, () => restoreEvent(row.id)),
+      }, '✕'),
   );
 }
 

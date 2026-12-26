@@ -251,6 +251,10 @@ export function renderPlantsPage() {
           }),
         ),
       );
+      if (!openPlantId && wide.matches) { // no half-empty page: start with the first plant
+        openPlantId = plants[0].id;
+        showDetail();
+      }
       markOpen();
       renderActionBar();
     } catch (error) {

@@ -52,6 +52,7 @@ registerWidget({
           }),
         ),
       ),
+      el('p', { className: 'widget__more' }, el('a', { className: 'text-small', href: '#/records' }, 'See every entry in Records →')),
     );
   },
 });

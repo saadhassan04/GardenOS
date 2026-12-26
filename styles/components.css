@@ -1443,42 +1443,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.today-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-
-.today-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--gradient-surface);
-  box-shadow: var(--shadow-1);
-  color: var(--color-text);
-  cursor: pointer;
-}
-
-.today-stat strong {
-  font-size: var(--text-display-size);
-  line-height: var(--text-display-line);
-  font-variant-numeric: tabular-nums;
-}
-
-.today-stat:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.today-stat--water svg { color: var(--color-info); }
-.today-stat--feed svg { color: var(--color-accent); }
-.today-stat--problem svg { color: var(--color-danger); }
-
 /* ---- Tasks: select mode ---- */
 .task-section-head {
   display: flex;
@@ -1696,52 +1660,147 @@
 }
 
 /* Extra sidebar entries: the phone's bottom bar keeps its five slots. */
-@media (max-width: 767.98px) {
-  .nav-item--wide {
-    display: none;
-  }
-}
-
 .plant-card__link {
   border-radius: inherit;
 }
 
-/* ---- Today on a computer: one summary band, not a stretched phone ---- */
-.today-group > summary {
+/* ---- Folded groups: one line until you open it ---- */
+.fold > summary,
+.today-fold__toggle {
   cursor: pointer;
   list-style: none;
 }
 
-.today-group > summary::after {
+.fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--touch-target);
+  color: var(--color-text-muted);
+}
+
+.quick-log + .fold {
+  margin-top: var(--space-2);
+}
+
+.today-fold__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.today-fold__toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.today-fold__toggle > .today-row__body {
+  min-width: 0;
+}
+
+.today-fold__names {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fold > summary::after,
+.today-fold__toggle::before,
+.journal__round > summary::before {
   content: '›';
+  width: var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--text-heading-size);
+  text-align: center;
   transition: transform var(--motion-standard) var(--motion-ease);
 }
 
-.today-group[open] > summary::after {
+.fold[open] > summary::after,
+.today-fold__toggle[aria-expanded='true']::before,
+.journal__round[open] > summary::before {
   transform: rotate(90deg);
 }
 
-.today-group:not([open]) > summary {
+.today-fold__rows {
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.journal__round {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.journal__round > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  cursor: pointer;
+  list-style: none;
+}
+
+.journal__round .journal__what {
+  flex: none;
+}
+
+.journal__names {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.journal__round > .journal__row {
+  margin-left: var(--space-5);
+}
+
+.journal__round > .journal__row:last-child {
   border-bottom: none;
 }
 
+.more-grid {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.more-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.journal + .btn {
+  margin-top: var(--space-3);
+}
+
+.records-bar .filter-details[open] {
+  flex-basis: 100%;
+}
+
+.dialog__actions {
+  flex-wrap: wrap;
+}
+
+@media (min-width: 768px) {
+  .more-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: var(--space-3);
+  }
+}
+
 @media (min-width: 1000px) {
-  .today-summary-band {
-    display: grid;
-    grid-template-columns: 3fr 2fr;
-    gap: var(--space-5);
-    margin-bottom: var(--space-4);
-  }
-
-  .today-summary-band > .today-hero-card {
+  .today-hero-card {
     grid-template-columns: auto 1fr auto;
-    margin-bottom: 0;
-  }
-
-  .today-summary-band > .today-stats {
-    margin-bottom: 0;
   }
 
   .today-hero-card__cta {
@@ -1750,13 +1809,9 @@
   }
 
   /* Plants to water sit two across, so a long list needs half the scrolling. */
-  .today-group--pairs {
+  .today-cols > .page-section .today-fold__rows:not([hidden]) {
     display: grid;
     grid-template-columns: 1fr 1fr;
     column-gap: var(--space-5);
-  }
-
-  .today-group--pairs > .today-group__head {
-    grid-column: 1 / -1;
   }
 }

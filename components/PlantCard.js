@@ -7,7 +7,7 @@
  */
 
 import { el, svgIcon } from '../utils/dom.js';
-import { relativeDate, calendarDays } from '../utils/dates.js';
+import { relativeDate } from '../utils/dates.js';
 import { thumbnailUrl } from '../services/imageService.js';
 
 /**
@@ -100,7 +100,7 @@ function renderBody(plant, schedule, hasPest) {
       schedule
         ? el('span', { className: state === 'ok' ? '' : `plant-card__due--${state}` }, dueText(schedule))
         : (plant.derived?.lastWateredAt ? `No schedule · watered ${relativeDate(plant.derived.lastWateredAt)}` : 'No schedule set'),
-      fed ? ` · fed ${calendarDays(fed)}d ago` : null,
+      fed ? ` · fed ${relativeDate(fed)}` : null,
     ),
   );
 }

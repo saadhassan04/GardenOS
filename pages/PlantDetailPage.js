@@ -21,7 +21,7 @@ import { eventFormDialog } from '../components/EventFormDialog.js';
 import { feedFlow } from '../components/FertilizeDialog.js';
 import { harvestFlow } from '../components/HarvestDialog.js';
 import { lastFeeding, describeFeeding } from '../services/fertilizerService.js';
-import { renderPestSection } from '../components/PlantPestSection.js';
+import { renderPestSection, reportFlow } from '../components/PlantPestSection.js';
 import { getLocation } from '../services/locationsService.js';
 import { getCareProfile } from '../services/careProfileService.js';
 import { pickFile } from '../components/fileTransfer.js';
@@ -85,11 +85,13 @@ async function build(page, plantId) {
   const canHarvest = ['vegetable', 'herb', 'tree'].includes(plant.category)
     || (await getTimeline(plant.id, { types: ['harvest'], limit: 1 })).items.length > 0;
   page.append(quickLogSection(plant, refresh, canHarvest));
-  page.append(await photosSection(plant, refresh));
-  page.append(await profileSection(plant));
+  if (plant.derived.imageCount > 0) {
+    page.append(await photosSection(plant, refresh));
+  }
   page.append(await renderPestSection(plant, refresh));
-  page.append(await lineageSection(plant));
   page.append(await timelineSection(plant));
+  page.append(await profileSection(plant));
+  page.append(await lineageSection(plant));
   page.append(managementSection(plant, refresh));
 }
 
@@ -107,10 +109,13 @@ function coverThumb(plant) {
 }
 
 function quickLogSection(plant, refresh, canHarvest) {
-  const buttons = Object.entries(EVENT_TYPES)
+  const actionButton = (icon, label, onClick) => el('button', { className: 'btn quick-log__btn', onClick }, svgIcon(icon, { size: 20 }), label);
+  // Everyday actions stay in view; the occasional ones wait under "More".
+  const everyday = { watering: 'Water', fertilizing: 'Feed' };
+  const buttons = Object.fromEntries(Object.entries(EVENT_TYPES)
     .filter(([, spec]) => spec.quickLog)
     .map(([type, spec]) =>
-      el(
+      [type, el(
         'button',
         {
           className: 'btn quick-log__btn',
@@ -139,14 +144,14 @@ function quickLogSection(plant, refresh, canHarvest) {
           },
         },
         svgIcon(spec.icon, { size: 20 }),
-        spec.label,
-      ),
-    );
+        everyday[type] ?? spec.label,
+      )],
+    ));
 
-  const moreButton = el(
+  const noteButton = el(
     'button',
     {
-      className: 'btn btn--ghost quick-log__btn',
+      className: 'btn quick-log__btn',
       onClick: async () => {
         // Defaults to a dated observation note — the everyday "log an update"
         // path — but any event type (incl. flowering/fruiting milestones) is
@@ -179,28 +184,43 @@ function quickLogSection(plant, refresh, canHarvest) {
       },
     },
     svgIcon('note', { size: 20 }),
-    'Add note / update…',
+    'Note…',
   );
 
   return el(
     'section',
     { className: 'page-section' },
-    el('span', { className: 'text-caption' }, 'Quick log & progress'),
     el(
       'div',
-      { className: 'card quick-log' },
-      ...buttons,
-      canHarvest
-        ? el('button', { className: 'btn quick-log__btn', onClick: async () => { if (await harvestFlow({ crop: plant.name, plantId: plant.id })) { refresh(); } } }, svgIcon('basket', { size: 20 }), 'Harvest')
-        : null,
-      moreButton,
+      { className: 'card' },
+      el(
+        'div',
+        { className: 'quick-log' },
+        ...Object.keys(everyday).map((type) => buttons[type]),
+        actionButton('camera', 'Photo', () => addPhoto(plant, refresh)),
+        noteButton,
+      ),
+      el(
+        'details',
+        { className: 'fold' },
+        el('summary', {}, 'More to log'),
+        el(
+          'div',
+          { className: 'quick-log' },
+          ...Object.keys(buttons).filter((type) => !everyday[type]).map((type) => buttons[type]),
+          canHarvest
+            ? actionButton('basket', 'Harvest', async () => { if (await harvestFlow({ crop: plant.name, plantId: plant.id })) { refresh(); } })
+            : null,
+          actionButton('bug', 'Pest…', () => reportFlow(plant, refresh)),
+        ),
+      ),
     ),
   );
 }
 
 /**
  * Growth photo strip (FR-6.4): the plant's newest photos, horizontally
- * scrollable, plus camera capture. Chronology reads right-to-left here;
+ * scrollable. Chronology reads right-to-left here;
  * the full story lives in the viewer and gallery.
  */
 async function photosSection(plant, refresh) {
@@ -210,41 +230,27 @@ async function photosSection(plant, refresh) {
   for (const record of items) {
     strip.append(await photoTile(record, refresh));
   }
-  if (items.length === 0) {
-    strip.append(
-      el('p', { className: 'text-small text-muted' }, 'No photos yet — capture the first chapter.'),
-    );
-  }
-
-  const addButton = el(
-    'button',
-    {
-      className: 'btn',
-      onClick: async () => {
-        const file = await pickFile('image/*', { capture: 'environment' });
-        if (!file) {
-          return;
-        }
-        try {
-          await ingestImage(file, { plantId: plant.id });
-          showToast(`Photo added to ${plant.name}`);
-          refresh();
-        } catch (error) {
-          logger.error('Photo ingest failed', { error: error.message });
-          showToast(error.message);
-        }
-      },
-    },
-    svgIcon('camera', { size: 20 }),
-    'Add photo',
-  );
-
   return el(
     'section',
     { className: 'page-section' },
     el('span', { className: 'text-caption' }, `Photos (${plant.derived.imageCount})`),
-    el('div', { className: 'card stack' }, strip, el('div', { className: 'dialog__actions' }, addButton)),
+    el('div', { className: 'card' }, strip),
   );
+}
+
+async function addPhoto(plant, refresh) {
+  const file = await pickFile('image/*', { capture: 'environment' });
+  if (!file) {
+    return;
+  }
+  try {
+    await ingestImage(file, { plantId: plant.id });
+    showToast(`Photo added to ${plant.name}`);
+    refresh();
+  } catch (error) {
+    logger.error('Photo ingest failed', { error: error.message });
+    showToast(error.message);
+  }
 }
 
 /** Propagation lineage (FR-1.6): shown only when a relationship exists. */
@@ -291,7 +297,6 @@ async function profileSection(plant) {
 
   const rows = [
     ['Category', plant.category ? PLANT_CATEGORIES[plant.category]?.label : '—'],
-    ['Status', PLANT_STATUSES[plant.status]?.label ?? plant.status],
     ['Location', location?.name ?? '—'],
     ['Care profile', careProfile?.name ?? '—'],
     ['Acquired', plant.acquiredAt ? formatDate(plant.acquiredAt) : '—'],
@@ -312,11 +317,11 @@ async function profileSection(plant) {
   return el(
     'section',
     { className: 'page-section' },
-    el('span', { className: 'text-caption' }, 'Profile & care'),
+    el('span', { className: 'text-caption' }, 'Details'),
     el(
       'div',
       { className: 'card' },
-      ...rows.map(([label, value]) =>
+      ...rows.filter(([, value]) => value && value !== '—' && value !== 'never').map(([label, value]) =>
         el(
           'div',
           { className: 'status-row' },
@@ -361,7 +366,7 @@ async function timelineSection(plant) {
       });
       if (items.length === 0 && listEl.children.length === 0) {
         listEl.append(
-          el('p', { className: 'text-muted text-small' }, 'Nothing logged yet — the story starts with the first quick log above.'),
+          el('p', { className: 'text-muted text-small' }, 'Nothing logged yet. Use the buttons above.'),
         );
       }
       listEl.append(...items.map(timelineItem));
@@ -377,7 +382,7 @@ async function timelineSection(plant) {
   return el(
     'section',
     { className: 'page-section' },
-    el('span', { className: 'text-caption' }, 'Timeline'),
+    el('span', { className: 'text-caption' }, 'History'),
     el('div', { className: 'card stack' }, typeFilter, listEl, footer),
   );
 }
@@ -392,7 +397,7 @@ function timelineItem(event) {
       'div',
       {},
       el('span', {}, event.type === 'fertilizing' && event.data?.product ? `${spec.label} — ${describeFeeding(event.data)}` : spec.label),
-      el('p', { className: 'text-small text-muted' }, `${relativeDate(event.occurredAt)} · ${formatDate(event.occurredAt)}`),
+      el('p', { className: 'text-small text-muted' }, [...new Set([relativeDate(event.occurredAt), formatDate(event.occurredAt)])].join(' · ')),
       event.data?.note ? el('p', { className: 'text-small' }, event.data.note) : null,
     ),
   );
@@ -443,7 +448,6 @@ function managementSection(plant, refresh) {
   return el(
     'section',
     { className: 'page-section' },
-    el('span', { className: 'text-caption' }, 'Manage'),
-    el('div', { className: 'card dialog__actions' }, archiveBtn, deleteBtn),
+    el('details', { className: 'card fold' }, el('summary', {}, 'Archive or delete'), el('div', { className: 'dialog__actions' }, archiveBtn, deleteBtn)),
   );
 }

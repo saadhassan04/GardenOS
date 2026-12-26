@@ -189,15 +189,12 @@ async function bootstrap() {
 
   registerRoutes();
 
-  // Five slots on a phone (UI_GUIDELINES.md §5); the sidebar has room for
-  // the `wide` ones too. Everything else lives under More.
+  // The same five places on phone and computer (UI_GUIDELINES.md §5).
   mountNavigation(document.getElementById('app-nav'), [
     { label: 'Today', path: '/', icon: 'home' },
-    { label: 'Dashboard', path: '/dashboard', icon: 'grid', wide: true },
     { label: 'Plants', path: '/plants', icon: 'leaf' },
-    { label: 'Tasks', path: '/tasks', icon: 'calendar' },
     { label: 'Kitchen', path: '/kitchen', icon: 'basket' },
-    { label: 'Records', path: '/records', icon: 'note', wide: true },
+    { label: 'Dashboard', path: '/dashboard', icon: 'grid' },
     { label: 'More', path: '/more', icon: 'dots' },
   ]);
 

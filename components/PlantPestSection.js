@@ -33,7 +33,7 @@ export async function renderPestSection(plant, refresh) {
 
   const active = await listActivePestsForPlant(plant.id);
   if (active.length === 0) {
-    card.append(el('p', { className: 'text-small text-muted' }, 'No active pest or disease problems. Long may it last.'));
+    return el('span', { className: 'visually-hidden' }); // reporting one is under "More to log"
   }
   for (const record of active) {
     card.append(await pestRow(record, plant, refresh));
@@ -130,7 +130,7 @@ function treatmentLine(treatment, refresh) {
   return line;
 }
 
-async function reportFlow(plant, refresh) {
+export async function reportFlow(plant, refresh) {
   const values = await formDialog({
     title: `Report a pest on ${plant.name}`,
     submitLabel: 'Report',

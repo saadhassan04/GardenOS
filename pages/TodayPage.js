@@ -24,8 +24,7 @@ const REFRESH_TOPICS = [
 ];
 
 let activeUnsubs = [];
-let noHistoryOpen = false;
-let neverFedOpen = false;
+const opened = new Map(); // which groups the user opened or closed, kept while the app is open
 
 function teardown() {
   for (const unsub of activeUnsubs) {
@@ -38,14 +37,15 @@ function teardown() {
 export function renderTodayPage() {
   teardown();
 
-  const summary = el('div', { className: 'today-summary-band' }, el('div', { className: 'skeleton' }));
+  const summary = el('div', {}, el('div', { className: 'skeleton' }));
   const banner = el('div', {});
   const sections = {
     water: el('section', { className: 'page-section' }),
     feed: el('section', { className: 'page-section' }),
     problems: el('section', { className: 'page-section' }),
     tasks: el('section', { className: 'page-section' }),
-    tomorrow: el('p', { className: 'text-small text-muted' }),
+    untracked: el('section', { className: 'page-section' }),
+    tomorrow: el('p', { className: 'text-small text-muted page-section' }),
   };
   const now = new Date();
   const season = currentSeason(now);
@@ -69,7 +69,7 @@ export function renderTodayPage() {
       'div',
       { className: 'today-cols' },
       sections.water,
-      el('div', {}, sections.feed, sections.problems, sections.tasks, sections.tomorrow),
+      el('div', {}, sections.tasks, sections.problems, sections.feed, sections.tomorrow, sections.untracked),
     ),
   );
 
@@ -136,31 +136,12 @@ function ring(pct, done, total) {
   return node;
 }
 
-function plural(n, word) {
-  return `${n} ${word}`;
-}
-
 function paintToday(today, { summary, sections }) {
   const { counts, tomorrow } = today;
   const allClear = !counts.water && !counts.feed && !counts.problems && !today.tasks.length;
   const done = counts.waterTotal - counts.water;
   const pct = counts.waterTotal ? Math.round((done / counts.waterTotal) * 100) : 100;
   const dueIds = today.water.groups.flatMap((group) => waterIds(group.items));
-
-  const tile = (icon, label, count, kind, target) =>
-    el(
-      'button',
-      {
-        type: 'button',
-        className: `today-stat today-stat--${kind}`,
-        disabled: count === 0 ? '' : null,
-        'aria-label': `${count} ${label}`,
-        onClick: () => target.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-      },
-      svgIcon(icon, { size: 20 }),
-      el('strong', {}, String(count)),
-      el('span', { className: 'text-small' }, label),
-    );
 
   summary.replaceChildren(
     allClear
@@ -179,19 +160,13 @@ function paintToday(today, { summary, sections }) {
           ? el('button', { className: 'btn btn--primary today-hero-card__cta', onClick: () => waterAll(dueIds, `Watered ${dueIds.length} plants`) }, svgIcon('drop', { size: 20 }), `Water all ${dueIds.length}`)
           : null,
       ),
-    el(
-      'div',
-      { className: 'today-stats' },
-      tile('drop', 'to water', counts.water, 'water', sections.water),
-      tile('leaf', 'to feed', counts.feed, 'feed', sections.feed),
-      tile('bug', counts.problems === 1 ? 'problem' : 'problems', counts.problems, 'problem', sections.problems),
-    ),
   );
 
   paintWater(sections.water, today.water);
-  paintFeed(sections.feed, today.feed, today.neverFed);
+  paintFeed(sections.feed, today.feed);
   paintProblems(sections.problems, today.problems);
   paintTasks(sections.tasks, today.tasks);
+  paintUntracked(sections.untracked, today.water.noHistory, today.neverFed);
 
   const next = [
     tomorrow.water ? `${tomorrow.water} to water` : null,
@@ -228,21 +203,45 @@ function iconButton(icon, label, onClick) {
 const waterIds = (items) => items.filter((item) => !item.done).map((item) => item.plant.id);
 const waterAll = (ids, message) => logWithUndo(() => logBulk(ids, 'watering'), message);
 
-function paintWater(section, { groups, noHistory }) {
-  const cards = groups.map((group) => {
+/** A card whose rows stay folded behind one line until asked for. */
+function foldingCard(key, title, sub, action, rows, openAtFirst = false) {
+  const isOpen = () => opened.get(key) ?? openAtFirst;
+  const body = el('div', { className: 'today-fold__rows' }, ...rows);
+  const toggle = el(
+    'button',
+    { type: 'button', className: 'today-fold__toggle' },
+    el('span', { className: 'today-row__body' }, el('strong', {}, title), el('span', { className: 'text-small text-muted today-fold__names' }, sub)),
+  );
+  const sync = () => {
+    body.hidden = !isOpen();
+    toggle.setAttribute('aria-expanded', String(isOpen()));
+  };
+  toggle.addEventListener('click', () => {
+    opened.set(key, !isOpen());
+    sync();
+  });
+  sync();
+  return el('div', { className: 'card today-group' }, el('div', { className: 'today-fold__head' }, toggle, action), body);
+}
+
+const namesOf = (plants) => plants.map((plant) => plant.name).join(', ');
+
+/** One card per place, because that is how a watering round goes. */
+function paintWater(section, { groups }) {
+  const roomy = window.matchMedia('(min-width: 1000px)').matches;
+  fill(section, 'WATER', ...groups.map((group) => {
     const ids = waterIds(group.items);
-    return el(
-      'div',
-      { className: 'card today-group today-group--pairs' },
-      el(
-        'div',
-        { className: 'status-row today-group__head' },
-        el('strong', {}, `${group.location} · ${group.items.length}`),
-        ids.length
-          ? el('button', { className: 'btn', onClick: () => waterAll(ids, `Watered ${ids.length} plants`) }, `Water all ${ids.length}`)
+    const waiting = group.items.filter((item) => !item.done).map((item) => item.plant);
+    return foldingCard(
+      `place:${group.location}`,
+      group.location,
+      ids.length ? namesOf(waiting) : `All ${group.items.length} watered`,
+      !ids.length
+        ? svgIcon('check', { size: 20, className: 'today-done' })
+        : groups.length > 1 // with a single place, the button above already does this
+          ? el('button', { className: 'btn', onClick: () => waterAll(ids, `${group.location}: watered ${ids.length}`) }, svgIcon('drop', { size: 18 }), `Water ${ids.length}`)
           : null,
-      ),
-      ...group.items.map(({ plant, done, wateredAt, overdueDays }) =>
+      group.items.map(({ plant, done, wateredAt, overdueDays }) =>
         row(
           plant.name,
           done
@@ -251,37 +250,40 @@ function paintWater(section, { groups, noHistory }) {
           done ? svgIcon('check', { size: 20, className: 'today-done' })
             : iconButton('drop', `Water ${plant.name}`, () => logWithUndo(() => logEvent(plant.id, 'watering'), `Watered ${plant.name}`)),
           { href: `#/plants/${plant.id}`, done },
-        ),
-      ),
+        )),
+      roomy,
     );
-  });
-
-  let history = null;
-  if (noHistory.length) {
-    const ids = noHistory.map((plant) => plant.id);
-    history = el(
-      'details',
-      { className: 'card today-group', open: noHistoryOpen ? '' : null },
-      el('summary', { className: 'status-row today-group__head' }, `No watering history (${noHistory.length})`),
-      el('button', { className: 'btn', onClick: () => waterAll(ids, `Marked ${ids.length} plants watered`) }, 'Mark all watered today'),
-      ...noHistory.map((plant) => row(plant.name, null, null, { href: `#/plants/${plant.id}` })),
-    );
-    history.addEventListener('toggle', () => { noHistoryOpen = history.open; });
-  }
-  fill(section, 'WATER', ...cards, history);
+  }));
 }
 
-function paintFeed(section, feed, neverFed) {
-  let first = null;
-  if (neverFed.length) {
-    first = el(
-      'details',
-      { className: 'card today-group', open: neverFedOpen ? '' : null },
-      el('summary', { className: 'status-row today-group__head' }, `Never fed (${neverFed.length})`),
-      ...neverFed.map((plant) => row(plant.name, null, iconButton('leaf', `Log feeding for ${plant.name}`, () => feedFlow([plant.id], plant.name)), { href: `#/plants/${plant.id}` })),
-    );
-    first.addEventListener('toggle', () => { neverFedOpen = first.open; });
-  }
+/** Plants the app can't plan for yet: a one-time job, so it sits last and folded. */
+function paintUntracked(section, noHistory, neverFed) {
+  const ids = noHistory.map((plant) => plant.id);
+  fill(
+    section,
+    'NOT TRACKED YET',
+    ids.length
+      ? foldingCard(
+        'noHistory',
+        `${ids.length} never watered in the app`,
+        'Log one watering and reminders start',
+        el('button', { className: 'btn', onClick: () => waterAll(ids, `Marked ${ids.length} plants watered`) }, 'Watered today'),
+        noHistory.map((plant) => row(plant.name, null, iconButton('drop', `Water ${plant.name}`, () => logWithUndo(() => logEvent(plant.id, 'watering'), `Watered ${plant.name}`)), { href: `#/plants/${plant.id}` })),
+      )
+      : null,
+    neverFed.length
+      ? foldingCard(
+        'neverFed',
+        `${neverFed.length} never fed in the app`,
+        'Log one feeding and reminders start',
+        null,
+        neverFed.map((plant) => row(plant.name, null, iconButton('leaf', `Log feeding for ${plant.name}`, () => feedFlow([plant.id], plant.name)), { href: `#/plants/${plant.id}` })),
+      )
+      : null,
+  );
+}
+
+function paintFeed(section, feed) {
   fill(
     section,
     'FEED',
@@ -300,7 +302,6 @@ function paintFeed(section, feed, neverFed) {
         }),
       )
       : null,
-    first,
   );
 }
 
