@@ -6,7 +6,7 @@
 import { el, svgIcon } from '../utils/dom.js';
 import { showToast } from '../components/Toast.js';
 import { getInbox, completeTask, undoComplete } from '../services/taskSchedulerService.js';
-import { DAY_MS } from '../services/recurrence.js';
+import { calendarDays } from '../utils/dates.js';
 import { registerWidget } from './registry.js';
 
 registerWidget({
@@ -29,7 +29,7 @@ registerWidget({
       return;
     }
     for (const task of due.slice(0, 6)) {
-      const overdueDays = Math.floor((Date.now() - Date.parse(task.dueAt)) / DAY_MS);
+      const overdueDays = calendarDays(task.dueAt);
       container.append(
         el(
           'div',

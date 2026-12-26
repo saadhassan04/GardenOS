@@ -37,7 +37,7 @@ test('should bucket plants into overdue, due, done-today, no-history and tomorro
     ],
     profiles: [],
     locations: [{ id: 'roof', name: 'Rooftop' }],
-    tasks: [{ taskType: 'watering', id: 'w' }, { taskType: 'custom', id: 'c' }],
+    tasks: [{ taskType: 'watering', id: 'w', plantIds: ['Overdue'] }, { taskType: 'custom', id: 'c' }],
     pests: [
       { id: 'p1', pestType: 'aphid', plantIds: ['Overdue'], lastTreatment: { appliedAt: ago(1) } },
       { id: 'p2', pestType: 'mite', plantIds: ['Done'], lastTreatment: null },
@@ -57,4 +57,30 @@ test('should bucket plants into overdue, due, done-today, no-history and tomorro
   assertEqual(today.feed.map((f) => f.plant.name).join(), 'Fed');
   assertEqual(today.tasks.map((t) => t.id).join(), 'c');
   assertEqual(today.problems.map((p) => p.pest.id).join(), 'p2,p1'); // untreated first
+  assertEqual(today.neverFed.map((p) => p.name).join(), 'Never fed', 'never-fed plants are listed, not hidden');
+});
+
+test('should count calendar days, so an evening watering is due next morning', () => {
+  const morning = new Date(2026, 5, 10, 7, 0, 0);
+  const evening = (daysAgo) => new Date(2026, 5, 10 - daysAgo, 18, 30).toISOString();
+  const run = (everyDays, last) => buildToday({
+    plants: [plant('P', last, { careOverrides: { wateringEveryDays: everyDays } })],
+    profiles: [], locations: [], tasks: [], pests: [],
+  }, morning);
+
+  assertEqual(run(1, evening(1)).counts.water, 1, 'daily plant watered last evening is due this morning');
+  assertEqual(run(1, evening(1)).tomorrow.water, 0);
+  assertEqual(run(2, evening(2)).counts.water, 1, 'every-2-days plant is due on day 2, whatever the hour');
+  assertEqual(run(2, evening(1)).tomorrow.water, 1, 'and due tomorrow on day 1');
+});
+
+test('should show a watering task on Today unless its plants are already in the Water list', () => {
+  const run = (plantIds) => buildToday({
+    plants: [plant('Due', ago(4)), plant('Not due', ago(1))],
+    profiles: [], locations: [], pests: [],
+    tasks: [{ id: 't', taskType: 'watering', plantIds }],
+  }, NOW).tasks.length;
+  assertEqual(run(['Due']), 0, 'already listed under Water');
+  assertEqual(run(['Not due']), 1, 'otherwise the badge would count a task no screen shows');
+  assertEqual(run(['Due', 'Not due']), 1);
 });

@@ -13,11 +13,18 @@ import { renderPlantCard } from '../components/PlantCard.js';
 import { showToast } from '../components/Toast.js';
 import { eventFormDialog } from '../components/EventFormDialog.js';
 import { feedFlow } from '../components/FertilizeDialog.js';
+import { renderPlantDetailPage } from './PlantDetailPage.js';
+import { bus } from '../hooks/bus.js';
 import { logger } from '../utils/logger.js';
 import { PLANT_CATEGORIES, PLANT_STATUSES, EVENT_TYPES } from '../config/registries.js';
 
+const REFRESH_TOPICS = ['events:logged', 'plant:updated', 'plant:archived', 'plant:deleted'];
+let unsubs = [];
+let openPlantId = null; // the plant shown beside the list, kept while the app is open
+
 /** @returns {HTMLElement} */
 export function renderPlantsPage() {
+  unsubs.forEach((unsub) => unsub());
   const page = el('div', {});
   const chips = [];
   const state = {
@@ -154,7 +161,51 @@ export function renderPlantsPage() {
 
   const listRegion = el('div', { className: 'plant-grid' });
   const actionBar = el('div', { className: 'action-bar', hidden: '' });
-  page.append(listRegion, actionBar);
+  const detailPane = el('aside', { className: 'plants-split__detail', 'aria-label': 'Plant details' });
+  page.append(el('div', { className: 'plants-split' }, listRegion, detailPane), actionBar);
+
+  // Wide screens: a plant opens beside the list instead of replacing it.
+  const wide = window.matchMedia('(min-width: 1100px)');
+  listRegion.addEventListener('click', (event) => {
+    const link = event.target.closest('.plant-card__link');
+    if (link && wide.matches && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      event.preventDefault();
+      openPlantId = link.dataset.plantId;
+      markOpen();
+      showDetail();
+    }
+  });
+  const markOpen = () => {
+    for (const link of listRegion.querySelectorAll('.plant-card__link')) {
+      const open = wide.matches && link.dataset.plantId === openPlantId;
+      link.closest('.plant-card').classList.toggle('plant-card--open', open);
+      link.setAttribute('aria-current', String(open));
+    }
+  };
+  const showDetail = async () => {
+    const id = openPlantId;
+    const content = id && wide.matches
+      ? await renderPlantDetailPage({ params: { id } })
+      : el('p', { className: 'card text-muted' }, 'Pick a plant to see its photos, history and care.');
+    if (id === openPlantId) {
+      detailPane.replaceChildren(content);
+      detailPane.scrollTop = 0;
+    }
+  };
+  showDetail();
+  unsubs = REFRESH_TOPICS.map((topic) => bus.on(topic, () => refresh()));
+  unsubs.push(bus.on('plant:deleted', ({ plantId }) => {
+    if (plantId === openPlantId) {
+      openPlantId = null;
+      showDetail();
+    }
+  }));
+  unsubs.push(bus.on('route:changed', ({ path }) => {
+    if (path !== '/plants') {
+      unsubs.forEach((unsub) => unsub());
+      unsubs = [];
+    }
+  }));
 
   async function refresh() {
     try {
@@ -200,6 +251,7 @@ export function renderPlantsPage() {
           }),
         ),
       );
+      markOpen();
       renderActionBar();
     } catch (error) {
       logger.error('Plant list failed to load', { error: error.message });

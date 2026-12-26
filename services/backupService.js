@@ -13,6 +13,7 @@ import { bus } from '../hooks/bus.js';
 import { logger } from '../utils/logger.js';
 import { ValidationError, StorageError } from '../utils/errors.js';
 import { getSetting } from '../storage/settings.js';
+import { purgedIds } from '../database/purgeLog.js';
 import { exportFull } from './exportService.js';
 import { importCollections } from './importService.js';
 
@@ -84,6 +85,8 @@ export async function restoreFromArchive(archive, checksumOk) {
   const db = await openDatabase();
   const tx = db.transaction(STORES.appMeta, 'readwrite');
   tx.objectStore(STORES.appMeta).put({ key: 'lastRestoreAt', value: new Date().toISOString() });
+  // The garden is now the archive's, so its list of removed records applies, not ours.
+  tx.objectStore(STORES.appMeta).put({ key: 'purgedIds', value: purgedIds(archive.collections.appMeta?.records) });
   await transactionDone(tx);
 
   logger.info('Backup restored', { imported });

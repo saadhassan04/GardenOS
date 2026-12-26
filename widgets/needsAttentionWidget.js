@@ -6,7 +6,7 @@
 
 import { el, svgIcon } from '../utils/dom.js';
 import { showToast } from '../components/Toast.js';
-import { listNeedsWatering } from '../services/careProfileService.js';
+import { listNeedsWatering, countNeverWatered } from '../services/careProfileService.js';
 import { logEvent, undoBatch } from '../services/careEventService.js';
 import { registerWidget } from './registry.js';
 
@@ -18,12 +18,11 @@ registerWidget({
   defaultOrder: 1,
   refreshOn: ['events:logged', 'plant:created', 'plant:updated', 'plant:deleted'],
   async render(container) {
-    const due = await listNeedsWatering();
+    const [due, neverWatered] = await Promise.all([listNeedsWatering(), countNeverWatered()]);
     if (due.length === 0) {
       container.append(
-        el('p', { className: 'text-small text-muted' }, 'All watered per schedule. The garden approves.'),
+        el('p', { className: 'text-small text-muted' }, neverWatered ? 'Nothing is due.' : 'All watered per schedule. The garden approves.'),
       );
-      return;
     }
     for (const { plant, everyDays, daysSince } of due.slice(0, MAX_ROWS)) {
       container.append(
@@ -37,9 +36,7 @@ registerWidget({
             el(
               'span',
               { className: 'text-small text-muted' },
-              daysSince === null
-                ? ' — never watered'
-                : ` — ${daysSince} days ago (every ${everyDays})`,
+              ` — ${daysSince} days ago (every ${everyDays})`,
             ),
           ),
           el(
@@ -66,6 +63,11 @@ registerWidget({
     if (due.length > MAX_ROWS) {
       container.append(
         el('p', { className: 'text-small text-muted' }, `…and ${due.length - MAX_ROWS} more.`),
+      );
+    }
+    if (neverWatered > 0) {
+      container.append(
+        el('p', { className: 'text-small text-muted' }, `${neverWatered} with no watering history yet. `, el('a', { href: '#/' }, 'Start on Today')),
       );
     }
   },

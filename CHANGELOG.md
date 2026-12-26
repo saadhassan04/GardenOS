@@ -15,6 +15,27 @@ Database schema versions are tracked independently in [DATABASE.md](DATABASE.md)
 ## [Unreleased]
 
 ### Added
+- **Records page** (app 1.6.0-dev.17): in the computer's sidebar, and under More on
+  the phone. *Journal*: everything ever logged, filtered by plant, type, date or
+  text, with wrong entries removable (Undo). *Plants*: one sortable table, edited in
+  place. *Catch up*: tick what was done on past days for many plants at once.
+  Journal and table export to a CSV file that opens in Excel.
+- **Bring in data** (app 1.6.0-dev.17): Settings can now combine another device's
+  backup with this garden instead of replacing it. Shows what will change first and
+  downloads a safety copy. The newest edit wins, undone or deleted entries stay
+  gone, and unused starter plants are not doubled.
+- **Plant details beside the list** on wide screens (app 1.6.0-dev.17), and a
+  "Never fed" group on Today so feeding can get started.
+
+### Fixed
+- Due dates count calendar days, not 24-hour blocks (app 1.6.0-dev.17): a daily plant
+  watered at 6pm is due the next morning, and "yesterday" means yesterday.
+- Dashboard no longer lists never-watered plants as needing attention, matching Today;
+  Today shows watering tasks whose plants are not already in its Water list, so
+  the Tasks badge always has something behind it (app 1.6.0-dev.17).
+- Checkboxes, date pickers and scrollbars follow the dark or light theme.
+
+### Added (earlier)
 - **Bulk task actions** (app 1.6.0-dev.13) — Tasks → Select: tick rows (or "Select
   all" per section), narrow by type with chips (e.g. Fertilizing), then Skip, Done
   or Delete in one go with a single Undo. Skipping a repeating task pushes it a

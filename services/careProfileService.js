@@ -14,6 +14,7 @@ import { currentSeason } from '../config/climate.karachi.js';
 import { bus } from '../hooks/bus.js';
 import { logger } from '../utils/logger.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
+import { calendarDays } from '../utils/dates.js';
 
 const DAY_MS = 86_400_000;
 
@@ -117,9 +118,8 @@ export function effectiveWateringDays(plant, profile, date = new Date()) {
  * a date (Plant Knowledge Philosophy: never guess an interval).
  *
  * `daysUntil` counts whole days to the next watering and goes negative when
- * overdue; it rounds up, so "in 1 day" means "within a day", and 0 means due
- * today. This agrees exactly with listNeedsWatering's due test at every
- * boundary because watering intervals are whole days.
+ * overdue; 0 means due today. It counts calendar days, not 24-hour blocks: a
+ * daily plant watered at 6pm is due the next morning.
  *
  * `elapsedRatio` is the fraction of the interval already spent (0 = just
  * watered, 1 = due or overdue) — the progress bar's value.
@@ -171,7 +171,7 @@ function cycle(everyDays, last, date) {
   return {
     everyDays,
     dueAt: new Date(dueAtMs).toISOString(),
-    daysUntil: Math.ceil((dueAtMs - date.getTime()) / DAY_MS),
+    daysUntil: everyDays - calendarDays(last, date),
     elapsedRatio: Math.min(1, Math.max(0, elapsedMs / intervalMs)),
     neverDone: false,
   };
@@ -199,32 +199,28 @@ export async function resolveWateringSchedules(plants, date = new Date()) {
 }
 
 /**
- * Active plants whose watering is due or overdue right now — care profile
- * (or override) vs. actual history (FR-8.1 "needs attention"). Plants with
- * no known interval are skipped: no guessing.
+ * Active plants whose watering is due or overdue (FR-8.1 "needs attention").
+ * Plants with no known interval, or never watered, are skipped: unknown is
+ * not an alarm (same rule as Today).
  * @param {Date} [date]
- * @returns {Promise<{plant: object, everyDays: number, daysSince: number|null}[]>}
- *   most-overdue first; daysSince null = never watered
+ * @returns {Promise<{plant: object, everyDays: number, daysSince: number}[]>} most overdue first
  */
 export async function listNeedsWatering(date = new Date()) {
-  const [plants, profiles] = await Promise.all([
-    plantRepository.listByStatus('active'),
-    listCareProfiles(),
-  ]);
-  const profileById = new Map(profiles.map((p) => [p.id, p]));
+  const plants = await plantRepository.listByStatus('active');
+  const schedules = await resolveWateringSchedules(plants, date);
+  return plants
+    .map((plant) => ({ plant, schedule: schedules.get(plant.id) }))
+    .filter(({ schedule }) => schedule && !schedule.neverWatered && schedule.daysUntil <= 0)
+    .sort((a, b) => a.schedule.daysUntil - b.schedule.daysUntil)
+    .map(({ plant, schedule }) => ({
+      plant,
+      everyDays: schedule.everyDays,
+      daysSince: calendarDays(plant.derived.lastWateredAt, date),
+    }));
+}
 
-  const due = [];
-  for (const plant of plants) {
-    const profile = plant.careProfileId ? profileById.get(plant.careProfileId) ?? null : null;
-    const everyDays = effectiveWateringDays(plant, profile, date);
-    if (!everyDays) {
-      continue;
-    }
-    const last = plant.derived.lastWateredAt;
-    const daysSince = last ? Math.floor((date.getTime() - Date.parse(last)) / DAY_MS) : null;
-    if (daysSince === null || daysSince >= everyDays) {
-      due.push({ plant, everyDays, daysSince });
-    }
-  }
-  return due.sort((a, b) => (b.daysSince ?? Infinity) - (a.daysSince ?? Infinity));
+/** Active plants with a schedule but no watering on record: listed apart, never as overdue. */
+export async function countNeverWatered() {
+  const schedules = await resolveWateringSchedules(await plantRepository.listByStatus('active'));
+  return [...schedules.values()].filter((schedule) => schedule?.neverWatered).length;
 }

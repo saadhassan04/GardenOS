@@ -112,12 +112,14 @@ export async function getLineage(plantId) {
 
 /**
  * Shaped plant list for the Plants screen (FR-1.4).
- * @param {{status?: string, category?: string|null, locationId?: string|null,
+ * @param {{status?: string|null, category?: string|null, locationId?: string|null,
  *          search?: string, sort?: 'name'|'newest'}} [options]
  * @returns {Promise<object[]>}
  */
 export async function listPlants({ status = 'active', category = null, locationId = null, search = '', sort = 'name' } = {}) {
-  let plants = await plantRepository.listByStatus(status);
+  let plants = status
+    ? await plantRepository.listByStatus(status)
+    : (await plantRepository.query({ limit: Infinity })).items;
 
   if (category) {
     plants = plants.filter((plant) => plant.category === category);

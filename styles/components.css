@@ -1299,3 +1299,213 @@
   background: var(--color-primary-soft);
   border-radius: var(--radius-m);
 }
+
+/* ---- Records page: filters, tables, journal ---- */
+.records-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.records-bar .field__control {
+  flex: 1 1 140px;
+  width: auto;
+}
+
+.records-bar input[type='search'] {
+  flex: 2 1 220px;
+}
+
+.records-bar--foot {
+  justify-content: space-between;
+}
+
+.records-date {
+  display: flex;
+  flex: 1 1 150px;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-small-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.data-table thead button {
+  padding: var(--space-2) 0;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Plant names stay in view while the table scrolls sideways. */
+.data-table tr > :first-child {
+  position: sticky;
+  left: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--color-bg);
+}
+
+@media (max-width: 767.98px) {
+  .data-table.catchup tr > :first-child {
+    max-width: 110px;
+  }
+}
+
+/* Looks like text until you point at it. */
+.field__control.data-table__edit {
+  width: auto;
+  min-width: 90px;
+  max-width: 200px;
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.field__control.data-table__edit:hover,
+.field__control.data-table__edit:focus {
+  border-color: var(--color-border);
+  background-color: var(--color-surface-2);
+}
+
+.data-table.catchup th:not(:first-child),
+.data-table.catchup td {
+  padding: 0;
+  text-align: center;
+}
+
+.catchup thead button > span {
+  display: block;
+}
+
+.catchup thead button {
+  min-width: var(--touch-target);
+}
+
+.catchup__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  cursor: pointer;
+}
+
+.catchup__cell input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-primary);
+}
+
+.catchup__done {
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.journal__day {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: var(--text-small-size);
+  color: var(--color-text-muted);
+}
+
+.journal__day:first-child {
+  margin-top: 0;
+}
+
+.journal__row {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.journal__what {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Phone: time | what + plant + details | remove */
+.journal__row > a,
+.journal__row > .journal__details {
+  grid-column: 2;
+}
+
+.journal__row > :last-child {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+@media (min-width: 768px) {
+  .journal__row {
+    grid-template-columns: 48px 160px minmax(140px, 1fr) 2fr var(--touch-target);
+  }
+
+  .journal__row > a,
+  .journal__row > .journal__details,
+  .journal__row > :last-child {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+/* ---- Plants: details beside the list on wide screens ---- */
+.plants-split__detail {
+  display: none;
+}
+
+@media (min-width: 1100px) {
+  .plants-split {
+    display: grid;
+    grid-template-columns: minmax(320px, 2fr) 3fr;
+    gap: var(--space-5);
+    align-items: start;
+  }
+
+  .plants-split__detail {
+    display: block;
+    position: sticky;
+    top: var(--space-5);
+    max-height: calc(100vh - var(--space-6));
+    overflow-y: auto;
+  }
+
+  .plant-card--open {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+}
+
+/* Extra sidebar entries: the phone's bottom bar keeps its five slots. */
+@media (max-width: 767.98px) {
+  .nav-item--wide {
+    display: none;
+  }
+}
+
+.plant-card__link {
+  border-radius: inherit;
+}

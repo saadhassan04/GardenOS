@@ -8,6 +8,7 @@ import { Repository } from './Repository.js';
 import { STORES } from './stores.js';
 import { openDatabase } from './db.js';
 import { promisify, transactionDone } from './idb.js';
+import { recordPurge } from './purgeLog.js';
 import { StorageError, ValidationError } from '../utils/errors.js';
 
 /** Upper bound sentinel for "all occurredAt values of one plant". */
@@ -122,11 +123,8 @@ export class EventRepository extends Repository {
    * @returns {Promise<number>}
    */
   async countForPlant(plantId) {
-    // Native index count, then subtract tombstones is impossible without a
-    // scan; events are hard-deleted only via cascades/undo, and tombstoned
-    // events are rare corrections — the native count is the documented
-    // semantics of derived.eventCount.
-    return this.count({ index: 'plantId', range: IDBKeyRange.only(plantId) });
+    const { items } = await this.query({ index: 'plantId', range: IDBKeyRange.only(plantId), limit: Infinity });
+    return items.length;
   }
 
   /**
@@ -137,12 +135,13 @@ export class EventRepository extends Repository {
    */
   async deleteByBatchId(batchId) {
     const db = await openDatabase();
-    const tx = db.transaction(this.storeName, 'readwrite');
+    const tx = db.transaction([this.storeName, STORES.appMeta], 'readwrite');
     const store = tx.objectStore(this.storeName);
     const events = await promisify(store.index('batchId').getAll(IDBKeyRange.only(batchId)));
     for (const event of events) {
       store.delete(event.id);
     }
+    recordPurge(tx, events.map((event) => event.id));
     await transactionDone(tx);
     return events;
   }

@@ -15,6 +15,7 @@ import { APP_NAME } from '../config/constants.js';
  * @property {string} label
  * @property {string} path route path, e.g. "/settings"
  * @property {string} icon sprite symbol id
+ * @property {boolean} [wide] sidebar only; hidden in the phone's bottom bar
  */
 
 /**
@@ -38,7 +39,7 @@ export function mountNavigation(container, items) {
   const links = items.map((item) =>
     el(
       'a',
-      { className: 'nav-item', href: `#${item.path}` },
+      { className: `nav-item${item.wide ? ' nav-item--wide' : ''}`, href: `#${item.path}` },
       svgIcon(item.icon, { className: 'nav-item__icon' }),
       el('span', {}, item.label),
     ),

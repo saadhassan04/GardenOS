@@ -8,6 +8,7 @@ import { Repository } from './Repository.js';
 import { STORES } from './stores.js';
 import { openDatabase } from './db.js';
 import { promisify, transactionDone } from './idb.js';
+import { recordPurge } from './purgeLog.js';
 import { NotFoundError } from '../utils/errors.js';
 
 export class PlantRepository extends Repository {
@@ -34,16 +35,21 @@ export class PlantRepository extends Repository {
   /**
    * Merge a patch into the derived cache sub-object (DATABASE.md §3.1).
    * Derived values are recomputable from events; this is a cache refresh,
-   * not a user edit, but it still stamps updatedAt via update().
+   * not a user edit, so updatedAt stays put: a watering on the phone must
+   * not outrank a real edit made on the computer when gardens are merged.
    * @param {string} plantId
    * @param {object} derivedPatch e.g. {lastWateredAt, eventCount}
    */
   async updateDerived(plantId, derivedPatch) {
-    const plant = await this.get(plantId);
-    if (!plant) {
+    const db = await openDatabase();
+    const tx = db.transaction(STORES.plants, 'readwrite');
+    const store = tx.objectStore(STORES.plants);
+    const plant = await promisify(store.get(plantId));
+    if (!plant || plant.deletedAt) {
       throw new NotFoundError(`No plant with id ${plantId}`);
     }
-    await this.update(plantId, { derived: { ...plant.derived, ...derivedPatch } });
+    store.put({ ...plant, derived: { ...plant.derived, ...derivedPatch } });
+    await transactionDone(tx);
   }
 
   /**
@@ -54,7 +60,7 @@ export class PlantRepository extends Repository {
    */
   async hardDeleteCascade(plantId) {
     const db = await openDatabase();
-    const tx = db.transaction([STORES.plants, STORES.events], 'readwrite');
+    const tx = db.transaction([STORES.plants, STORES.events, STORES.appMeta], 'readwrite');
     const eventStore = tx.objectStore(STORES.events);
     const eventKeys = await promisify(
       eventStore.index('plantId').getAllKeys(IDBKeyRange.only(plantId)),
@@ -63,6 +69,7 @@ export class PlantRepository extends Repository {
       eventStore.delete(key);
     }
     tx.objectStore(STORES.plants).delete(plantId);
+    recordPurge(tx, [plantId]); // its events are recognised by plantId
     await transactionDone(tx);
     return { deletedEvents: eventKeys.length };
   }

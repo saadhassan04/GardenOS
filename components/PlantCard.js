@@ -7,7 +7,7 @@
  */
 
 import { el, svgIcon } from '../utils/dom.js';
-import { relativeDate } from '../utils/dates.js';
+import { relativeDate, calendarDays } from '../utils/dates.js';
 import { thumbnailUrl } from '../services/imageService.js';
 
 /**
@@ -53,7 +53,7 @@ export function renderPlantCard(plant, options = {}) {
   return el(
     'article',
     { className: `plant-card${edge}` },
-    el('a', { className: 'plant-card__link', href: `#/plants/${plant.id}` }, ...contents),
+    el('a', { className: 'plant-card__link', href: `#/plants/${plant.id}`, dataset: { plantId: plant.id } }, ...contents),
     onLogWatering && schedule
       ? el(
         'button',
@@ -100,7 +100,7 @@ function renderBody(plant, schedule, hasPest) {
       schedule
         ? el('span', { className: state === 'ok' ? '' : `plant-card__due--${state}` }, dueText(schedule))
         : (plant.derived?.lastWateredAt ? `No schedule · watered ${relativeDate(plant.derived.lastWateredAt)}` : 'No schedule set'),
-      fed ? ` · fed ${Math.max(0, Math.floor((Date.now() - Date.parse(fed)) / 86_400_000))}d ago` : null,
+      fed ? ` · fed ${calendarDays(fed)}d ago` : null,
     ),
   );
 }

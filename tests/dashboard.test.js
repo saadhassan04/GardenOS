@@ -118,11 +118,7 @@ test('should list watering-due plants most-overdue first', async () => {
   const ids = due.map((entry) => entry.plant.id);
   assert(ids.includes(overdue.id), 'overdue plant must appear');
   assert(!ids.includes(fresh.id), 'freshly watered plant must not appear');
-  assert(ids.includes(neverWatered.id), 'never-watered plant must appear');
-  assert(
-    ids.indexOf(neverWatered.id) < ids.indexOf(overdue.id),
-    'never-watered sorts as most urgent',
-  );
+  assert(!ids.includes(neverWatered.id), 'unknown history is not an alarm (same rule as Today)');
   const overdueEntry = due.find((entry) => entry.plant.id === overdue.id);
   assertEqual(overdueEntry.daysSince, 5);
   assertEqual(overdueEntry.everyDays, 2);

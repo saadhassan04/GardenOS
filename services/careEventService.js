@@ -13,7 +13,7 @@ import { EVENT_TYPES } from '../config/registries.js';
 import { uuid } from '../utils/uuid.js';
 import { bus } from '../hooks/bus.js';
 import { logger } from '../utils/logger.js';
-import { NotFoundError } from '../utils/errors.js';
+import { NotFoundError, ValidationError } from '../utils/errors.js';
 
 /**
  * Log one care event.
@@ -80,6 +80,36 @@ export async function undoBatch(batchId) {
   }
   bus.emit('events:logged', { type: 'undo', plantIds: affectedPlantIds, batchId });
   return { undone: removed.length };
+}
+
+/** Event types with a record of their own (harvest, pest, treatment, batch stage): corrected there, not here. */
+export const LINKED_EVENT_TYPES = Object.freeze(['harvest', 'pest-observation', 'treatment', 'stage-change']);
+
+/**
+ * Remove one wrong entry from the history (reversible with restoreEvent).
+ * @param {string} eventId
+ */
+export async function deleteEvent(eventId) {
+  const event = await eventRepository.get(eventId);
+  if (!event) {
+    throw new NotFoundError('That entry no longer exists');
+  }
+  if (LINKED_EVENT_TYPES.includes(event.type)) {
+    throw new ValidationError('That entry belongs to another record and cannot be removed on its own');
+  }
+  await eventRepository.softDelete(eventId);
+  await afterCorrection(event);
+}
+
+/** @param {string} eventId an entry removed by deleteEvent */
+export async function restoreEvent(eventId) {
+  const event = await eventRepository.restore(eventId);
+  await afterCorrection(event);
+}
+
+async function afterCorrection(event) {
+  await recomputeDerived(event.plantId);
+  bus.emit('events:logged', { type: 'correction', plantIds: [event.plantId], batchId: event.batchId });
 }
 
 /**

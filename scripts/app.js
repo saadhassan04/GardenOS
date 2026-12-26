@@ -32,6 +32,7 @@ import { renderCareProfileFormPage } from '../pages/CareProfileFormPage.js';
 import { renderGalleryPage } from '../pages/GalleryPage.js';
 import { renderKitchenGardenPage } from '../pages/KitchenGardenPage.js';
 import { renderTasksPage } from '../pages/TasksPage.js';
+import { renderRecordsPage } from '../pages/RecordsPage.js';
 import { renderMorePage } from '../pages/MorePage.js';
 import { announceDueTasks } from '../services/notificationService.js';
 import { ensureSeededCareProfiles } from '../services/careProfileService.js';
@@ -142,6 +143,7 @@ function registerRoutes() {
   registerRoute('/gallery', 'Gallery', renderGalleryPage);
   registerRoute('/kitchen', 'Kitchen garden', renderKitchenGardenPage);
   registerRoute('/tasks', 'Tasks', renderTasksPage);
+  registerRoute('/records', 'Records', renderRecordsPage);
   registerRoute('/more', 'More', renderMorePage);
   registerRoute('/settings', 'Settings', renderSettingsPage);
   registerRoute('/diagnostics', 'Diagnostics', renderDiagnosticsPage);
@@ -187,12 +189,14 @@ async function bootstrap() {
 
   registerRoutes();
 
-  // Five slots (UI_GUIDELINES.md §5); everything else lives under More.
+  // Five slots on a phone (UI_GUIDELINES.md §5); the sidebar has room for
+  // the `wide` ones too. Everything else lives under More.
   mountNavigation(document.getElementById('app-nav'), [
     { label: 'Today', path: '/', icon: 'home' },
     { label: 'Plants', path: '/plants', icon: 'leaf' },
     { label: 'Tasks', path: '/tasks', icon: 'calendar' },
     { label: 'Kitchen', path: '/kitchen', icon: 'basket' },
+    { label: 'Records', path: '/records', icon: 'note', wide: true },
     { label: 'More', path: '/more', icon: 'dots' },
   ]);
 

@@ -7,6 +7,18 @@
 const DAY_MS = 86_400_000;
 
 /**
+ * Calendar days from one moment to another, in local time: 23:00 → 07:00 next
+ * morning is 1. Gardens run on days, not on 24-hour blocks.
+ * @param {string|number|Date} from
+ * @param {string|number|Date} [to]
+ * @returns {number} negative when `to` is on an earlier day
+ */
+export function calendarDays(from, to = new Date()) {
+  // Rounded: a daylight-saving day is 23 or 25 hours long.
+  return Math.round((new Date(to).setHours(0, 0, 0, 0) - new Date(from).setHours(0, 0, 0, 0)) / DAY_MS);
+}
+
+/**
  * @param {string|null} iso
  * @returns {string} "never" | "today" | "yesterday" | "N days ago" | absolute date
  */
@@ -18,7 +30,7 @@ export function relativeDate(iso) {
   if (Number.isNaN(then)) {
     return 'never';
   }
-  const days = Math.floor((Date.now() - then) / DAY_MS);
+  const days = calendarDays(then);
   if (days <= 0) {
     return 'today';
   }

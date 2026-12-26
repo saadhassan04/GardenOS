@@ -26,6 +26,7 @@ export function buildToday({ plants, profiles, locations, tasks, pests }, now) {
   const groupMap = new Map();
   const noHistory = [];
   const feed = [];
+  const neverFed = [];
   const tomorrow = { water: 0, feed: 0 };
 
   for (const plant of plants) {
@@ -51,9 +52,11 @@ export function buildToday({ plants, profiles, locations, tasks, pests }, now) {
       }
     }
 
-    // ponytail: never-fed plants are skipped (same false-alarm reasoning as D2); show them once a first feed is logged.
+    // Never fed is not an alarm (D2), but it is listed apart so feeding can get started.
     const fertilize = fertilizeSchedule(plant, profile, now);
-    if (fertilize && !fertilize.neverDone) {
+    if (fertilize?.neverDone) {
+      neverFed.push(plant);
+    } else if (fertilize) {
       if (fertilize.daysUntil === 1) {
         tomorrow.feed += 1;
       }
@@ -82,13 +85,17 @@ export function buildToday({ plants, profiles, locations, tasks, pests }, now) {
     .filter((entry) => entry.names.length > 0)
     .sort((a, b) => (a.treatedAt ?? '').localeCompare(b.treatedAt ?? '')); // untreated ('') first, then oldest
 
-  const dueTasks = tasks.filter((task) => task.taskType !== 'watering'); // watering is the live schedule
+  // A watering task repeats what the Water list already says, unless one of its plants isn't on it.
+  const inWaterList = new Set(groups.flatMap((g) => g.items.map((item) => item.plant.id)));
+  const dueTasks = tasks.filter((task) =>
+    task.taskType !== 'watering' || !task.plantIds.length || task.plantIds.some((id) => !inWaterList.has(id)));
 
   const waterDue = groups.reduce((n, g) => n + g.dueCount, 0);
   const waterTotal = groups.reduce((n, g) => n + g.items.length, 0);
   return {
     water: { groups, noHistory },
     feed,
+    neverFed,
     problems,
     tasks: dueTasks,
     tomorrow,

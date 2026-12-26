@@ -12,6 +12,8 @@
 
 import { openDatabase } from './db.js';
 import { promisify, transactionDone } from './idb.js';
+import { recordPurge } from './purgeLog.js';
+import { STORES } from './stores.js';
 import { stampNew, touch } from '../models/envelope.js';
 import { NotFoundError, ValidationError, StorageError } from '../utils/errors.js';
 
@@ -119,13 +121,32 @@ export class Repository {
   }
 
   /**
+   * Bring a tombstoned record back.
+   * @param {string} id
+   * @returns {Promise<object>} the live record
+   */
+  async restore(id) {
+    const { tx, store } = await this.#open('readwrite');
+    const existing = await promisify(store.get(id));
+    if (!existing) {
+      throw new NotFoundError(`No ${this.storeName} record with id ${id}`);
+    }
+    const live = touch({ ...existing, deletedAt: null });
+    store.put(live);
+    await transactionDone(tx);
+    return live;
+  }
+
+  /**
    * Physically remove a record. Base class removes from THIS store only;
    * specialized repositories own cross-store cascades (DATABASE.md §4).
    * @param {string} id
    */
   async hardDelete(id) {
-    const { tx, store } = await this.#open('readwrite');
-    store.delete(id);
+    const db = await openDatabase();
+    const tx = db.transaction([this.storeName, STORES.appMeta], 'readwrite');
+    tx.objectStore(this.storeName).delete(id);
+    recordPurge(tx, [id]);
     await transactionDone(tx);
   }
 

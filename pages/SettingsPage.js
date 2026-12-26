@@ -20,6 +20,7 @@ import {
 import { getStorageStats } from '../services/imageService.js';
 import { getCapability, requestPermission, announceDueTasks } from '../services/notificationService.js';
 import { inspectArchive } from '../services/importService.js';
+import { previewMerge, mergeArchive } from '../services/mergeService.js';
 import {
   createBackup,
   restoreFromArchive,
@@ -270,7 +271,7 @@ function backupSection() {
   const restoreButton = el(
     'button',
     { className: 'btn', onClick: () => runRestoreFlow(refreshStatus) },
-    'Restore from backup…',
+    'Replace with a backup…',
   );
 
   return section('Backup & data', [
@@ -289,11 +290,17 @@ function backupSection() {
         { className: 'text-small' },
         el('li', {}, 'On the phone: tap "Send backup…" and pick Drive, email or WhatsApp.'),
         el('li', {}, 'On the computer: open the same GardenOS page, download that file.'),
-        el('li', {}, 'In GardenOS on the computer: tap "Restore from backup…" and pick the file.'),
+        el('li', {}, 'In GardenOS on the computer: click "Bring in data…" and pick the file.'),
       ),
-      el('p', { className: 'text-small text-muted' }, 'Log on the phone; the computer is for viewing. Restoring replaces what is on the device you restore to.'),
+      el('p', { className: 'text-small text-muted' }, 'This combines the two gardens, so you can log on either device. Do the same in the other direction to update the phone.'),
     ),
-    el('div', { className: 'dialog__actions' }, restoreButton, downloadButton),
+    el(
+      'div',
+      { className: 'dialog__actions' },
+      downloadButton,
+      el('button', { className: 'btn', onClick: () => runMergeFlow(refreshStatus) }, 'Bring in data…'),
+      restoreButton,
+    ),
     selectField('Remind me to back up', 'backupReminderDays', [
       ['7', 'Every 7 days'],
       ['14', 'Every 14 days'],
@@ -303,6 +310,72 @@ function backupSection() {
   ]);
 }
 
+/** Pick a backup file and check it. Tells the owner why when it cannot be used. */
+async function pickArchive() {
+  const file = await pickFile('.json,application/json');
+  if (!file) {
+    return null;
+  }
+  try {
+    const inspection = await inspectArchive(await file.text());
+    if (inspection.checksumOk) {
+      return inspection;
+    }
+    showToast('This file is damaged or was changed, so it was not used');
+  } catch (error) {
+    showToast(error.message);
+  }
+  return null;
+}
+
+/** Keep a copy of the current garden before changing it. */
+async function downloadSafetyCopy(label) {
+  if ((await getBackupStatus()).dataRecords > 0) {
+    const safety = await createBackup();
+    triggerDownload(safety.blob, safety.filename.replace('backup', label));
+  }
+}
+
+const MERGE_LABELS = {
+  plants: 'plants', events: 'log entries', images: 'photos', notes: 'notes', tasks: 'tasks',
+  harvests: 'harvests', sowingBatches: 'sowing batches', pestRecords: 'pest records', treatments: 'treatments',
+};
+
+/** Combine another device's backup with this garden: pick → preview → safety copy → merge. */
+async function runMergeFlow(refreshStatus) {
+  const inspection = await pickArchive();
+  if (!inspection) {
+    return;
+  }
+  try {
+    const { added, updated, sameName } = await previewMerge(inspection.archive);
+    const parts = Object.entries(MERGE_LABELS).filter(([key]) => added[key]).map(([key, label]) => `${added[key]} ${label}`);
+    const changes = Object.values(updated).reduce((sum, n) => sum + n, 0);
+    const confirmed = await confirmDialog({
+      title: 'Bring in this garden?',
+      body: [
+        `Backup from ${new Date(inspection.meta.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`,
+        parts.length ? `Adds ${parts.join(', ')}.` : 'Nothing new to add.',
+        changes ? `Updates ${changes} records that are newer in the file.` : '',
+        sameName.length ? `These plants have separate histories on both devices, so both copies stay: ${sameName.join(', ')}.` : '',
+        'Your logs here are kept, and a safety copy downloads first.',
+      ].filter(Boolean).join(' '),
+      confirmLabel: 'Bring in',
+    });
+    if (!confirmed) {
+      return;
+    }
+    await downloadSafetyCopy('before-merge');
+    await mergeArchive(inspection.archive, inspection.checksumOk);
+    showToast('Gardens combined. Reloading…');
+    window.setTimeout(() => window.location.reload(), 900);
+  } catch (error) {
+    logger.error('Merge failed', { error: error.message });
+    showToast(`Could not bring in that file: ${error.message}`);
+    refreshStatus();
+  }
+}
+
 /**
  * Guarded restore pipeline (NFR-4.4): pick → inspect/validate → explicit
  * confirmation naming the consequences → safety backup of current data →
@@ -310,20 +383,8 @@ function backupSection() {
  * @param {() => void} refreshStatus
  */
 async function runRestoreFlow(refreshStatus) {
-  const file = await pickFile('.json,application/json');
-  if (!file) {
-    return;
-  }
-
-  let inspection;
-  try {
-    inspection = await inspectArchive(await file.text());
-  } catch (error) {
-    showToast(error.message);
-    return;
-  }
-  if (!inspection.checksumOk) {
-    showToast('This backup file failed its integrity check — refusing to restore');
+  const inspection = await pickArchive();
+  if (!inspection) {
     return;
   }
 
@@ -343,11 +404,7 @@ async function runRestoreFlow(refreshStatus) {
   }
 
   try {
-    const current = await getBackupStatus();
-    if (current.dataRecords > 0) {
-      const safety = await createBackup();
-      triggerDownload(safety.blob, safety.filename.replace('backup', 'pre-restore-safety'));
-    }
+    await downloadSafetyCopy('pre-restore-safety');
     await restoreFromArchive(inspection.archive, inspection.checksumOk);
     showToast('Restore complete — reloading…');
     window.setTimeout(() => window.location.reload(), 900);

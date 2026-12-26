@@ -9,10 +9,10 @@ import { el, svgIcon, clear } from '../utils/dom.js';
 import { showToast } from '../components/Toast.js';
 import { formDialog } from '../components/FormDialog.js';
 import { confirmDialog } from '../components/ConfirmDialog.js';
-import { formatDate, localDateString } from '../utils/dates.js';
+import { formatDate, localDateString, calendarDays } from '../utils/dates.js';
 import { logger } from '../utils/logger.js';
 import { getSetting } from '../storage/settings.js';
-import { describeRecurrence, DAY_MS } from '../services/recurrence.js';
+import { describeRecurrence } from '../services/recurrence.js';
 import {
   createTask,
   completeTask,
@@ -322,7 +322,7 @@ function pickRow(task, ctx, body) {
 }
 
 function taskRow(task, refresh, ctx) {
-  const overdueDays = Math.ceil((new Date().setHours(0, 0, 0, 0) - Date.parse(task.dueAt)) / DAY_MS);
+  const overdueDays = calendarDays(task.dueAt);
   const dueToday = formatDate(task.dueAt) === formatDate(new Date().toISOString());
   const dueText = overdueDays > 0
     ? `${overdueDays} ${overdueDays === 1 ? 'day' : 'days'} overdue`

@@ -13,7 +13,7 @@
 
 /* eslint-env serviceworker */
 
-const CACHE_VERSION = 'gardenos-shell-v1.6.0-dev.16';
+const CACHE_VERSION = 'gardenos-shell-v1.6.0-dev.17';
 
 const PRECACHE_URLS = [
   './',
@@ -56,6 +56,7 @@ const PRECACHE_URLS = [
   './database/stores.js',
   './database/Repository.js',
   './database/PlantRepository.js',
+  './database/purgeLog.js',
   './database/EventRepository.js',
   './database/NoteRepository.js',
   './database/ImageRepository.js',
@@ -73,6 +74,8 @@ const PRECACHE_URLS = [
   './services/locationsService.js',
   './services/careProfileService.js',
   './services/imageService.js',
+  './services/mergeService.js',
+  './services/recordsService.js',
   './services/kitchenGardenService.js',
   './services/sowingCalendarService.js',
   './services/analyticsService.js',
@@ -124,6 +127,7 @@ const PRECACHE_URLS = [
   './pages/KitchenGardenPage.js',
   './pages/TasksPage.js',
   './pages/MorePage.js',
+  './pages/RecordsPage.js',
   './pages/SettingsPage.js',
   './pages/DiagnosticsPage.js',
   './pages/NotFoundPage.js',

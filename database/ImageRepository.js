@@ -9,6 +9,7 @@ import { Repository } from './Repository.js';
 import { STORES } from './stores.js';
 import { openDatabase } from './db.js';
 import { promisify, transactionDone } from './idb.js';
+import { recordPurge } from './purgeLog.js';
 import { stampNew } from '../models/envelope.js';
 import { NotFoundError, StorageError, ValidationError } from '../utils/errors.js';
 
@@ -52,7 +53,8 @@ export class ImageRepository extends Repository {
         ...plant,
         coverImageId: plant.coverImageId ?? record.id,
         derived: { ...plant.derived, imageCount: plant.derived.imageCount + 1 },
-        updatedAt: new Date().toISOString(),
+        // Only a new cover is an edit; the photo count is a cache (see updateDerived).
+        updatedAt: plant.coverImageId ? plant.updatedAt : new Date().toISOString(),
       });
     }
 
@@ -67,7 +69,7 @@ export class ImageRepository extends Repository {
    */
   async removeCascade(imageId) {
     const db = await openDatabase();
-    const tx = db.transaction([STORES.images, STORES.thumbnails, STORES.plants], 'readwrite');
+    const tx = db.transaction([STORES.images, STORES.thumbnails, STORES.plants, STORES.appMeta], 'readwrite');
     const imageStore = tx.objectStore(STORES.images);
     const record = await promisify(imageStore.get(imageId));
     if (!record) {
@@ -76,6 +78,7 @@ export class ImageRepository extends Repository {
     }
 
     imageStore.delete(imageId);
+    recordPurge(tx, [imageId]);
     tx.objectStore(STORES.thumbnails).delete(imageId);
 
     if (record.plantId) {
@@ -86,7 +89,7 @@ export class ImageRepository extends Repository {
           ...plant,
           coverImageId: plant.coverImageId === imageId ? null : plant.coverImageId,
           derived: { ...plant.derived, imageCount: Math.max(0, plant.derived.imageCount - 1) },
-          updatedAt: new Date().toISOString(),
+          updatedAt: plant.coverImageId === imageId ? new Date().toISOString() : plant.updatedAt,
         });
       }
     }

@@ -7,6 +7,7 @@
 import { el, svgIcon, clear } from '../utils/dom.js';
 import { bus } from '../hooks/bus.js';
 import { logger } from '../utils/logger.js';
+import { calendarDays } from '../utils/dates.js';
 import { currentSeason } from '../config/climate.karachi.js';
 import { logWithUndo } from '../components/logWithUndo.js';
 import { feedFlow } from '../components/FertilizeDialog.js';
@@ -24,6 +25,7 @@ const REFRESH_TOPICS = [
 
 let activeUnsubs = [];
 let noHistoryOpen = false;
+let neverFedOpen = false;
 
 function teardown() {
   for (const unsub of activeUnsubs) {
@@ -187,7 +189,7 @@ function paintToday(today, { summary, sections }) {
   );
 
   paintWater(sections.water, today.water);
-  paintFeed(sections.feed, today.feed);
+  paintFeed(sections.feed, today.feed, today.neverFed);
   paintProblems(sections.problems, today.problems);
   paintTasks(sections.tasks, today.tasks);
 
@@ -269,7 +271,17 @@ function paintWater(section, { groups, noHistory }) {
   fill(section, 'WATER', ...cards, history);
 }
 
-function paintFeed(section, feed) {
+function paintFeed(section, feed, neverFed) {
+  let first = null;
+  if (neverFed.length) {
+    first = el(
+      'details',
+      { className: 'card today-group', open: neverFedOpen ? '' : null },
+      el('summary', { className: 'status-row today-group__head' }, `Never fed (${neverFed.length})`),
+      ...neverFed.map((plant) => row(plant.name, null, iconButton('leaf', `Log feeding for ${plant.name}`, () => feedFlow([plant.id], plant.name)), { href: `#/plants/${plant.id}` })),
+    );
+    first.addEventListener('toggle', () => { neverFedOpen = first.open; });
+  }
   fill(
     section,
     'FEED',
@@ -281,13 +293,14 @@ function paintFeed(section, feed) {
           const open = () => feedFlow([plant.id], plant.name);
           return row(
             plant.name,
-            `every ${everyDays}d · last ${Math.floor((Date.now() - Date.parse(lastAt)) / 86_400_000)}d ago${last ? ` — ${describeFeeding(last)}` : ''}`,
+            `every ${everyDays}d · last ${calendarDays(lastAt)}d ago${last ? ` — ${describeFeeding(last)}` : ''}`,
             iconButton('leaf', `Log feeding for ${plant.name}`, open),
             { onClick: open },
           );
         }),
       )
       : null,
+    first,
   );
 }
 
@@ -303,7 +316,7 @@ function paintProblems(section, problems) {
           row(
             `${names.join(', ')} — ${pest.pestType} (${pest.severity})`,
             treatedAt
-              ? `treated ${Math.floor((Date.now() - Date.parse(treatedAt)) / 86_400_000)}d ago${outcomePending ? ' · outcome?' : ''}`
+              ? `treated ${calendarDays(treatedAt)}d ago${outcomePending ? ' · outcome?' : ''}`
               : 'not treated yet',
             el('span', { className: 'text-muted' }, '›'),
             { href: `#/plants/${pest.plantIds[0]}` },
@@ -315,7 +328,6 @@ function paintProblems(section, problems) {
 }
 
 function paintTasks(section, tasks) {
-  const startOfToday = new Date().setHours(0, 0, 0, 0);
   fill(
     section,
     'TASKS',
@@ -324,7 +336,7 @@ function paintTasks(section, tasks) {
         'div',
         { className: 'card today-group' },
         ...tasks.map((task) => {
-          const late = Math.ceil((startOfToday - Date.parse(task.dueAt)) / 86_400_000);
+          const late = calendarDays(task.dueAt);
           return row(
             task.title,
             late > 0 ? `${late}d overdue` : 'due today',
