@@ -5,17 +5,16 @@
 import { el } from '../utils/dom.js';
 import { listBatches } from '../services/kitchenGardenService.js';
 import { STAGE_LABELS } from '../models/SowingBatch.js';
+import { calendarDays } from '../utils/dates.js';
 import { registerWidget } from './registry.js';
-
-const DAY_MS = 86_400_000;
 
 registerWidget({
   id: 'batches',
   title: 'Kitchen garden',
-  defaultOrder: 4,
+  defaultOrder: 5,
   refreshOn: ['batch:created', 'batch:stage-changed', 'backup:restored'],
   async render(container) {
-    const batches = (await listBatches()).slice(0, 5);
+    const batches = (await listBatches()).slice(0, 4);
     if (batches.length === 0) {
       container.append(
         el('p', { className: 'text-small text-muted' }, 'Nothing sown right now. ', el('a', { href: '#/kitchen' }, 'Check the calendar')),
@@ -23,7 +22,7 @@ registerWidget({
       return;
     }
     for (const batch of batches) {
-      const days = Math.max(0, Math.floor((Date.now() - Date.parse(batch.sownAt)) / DAY_MS));
+      const days = calendarDays(batch.sownAt);
       container.append(
         el(
           'div',

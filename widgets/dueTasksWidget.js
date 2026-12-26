@@ -12,7 +12,7 @@ import { registerWidget } from './registry.js';
 registerWidget({
   id: 'dueTasks',
   title: 'Tasks due',
-  defaultOrder: 0,
+  defaultOrder: 3,
   refreshOn: ['task:created', 'task:completed', 'task:skipped', 'task:deleted', 'backup:restored'],
   async render(container) {
     const inbox = await getInbox();
@@ -28,7 +28,7 @@ registerWidget({
       );
       return;
     }
-    for (const task of due.slice(0, 6)) {
+    for (const task of due.slice(0, 4)) {
       const overdueDays = calendarDays(task.dueAt);
       container.append(
         el(
@@ -36,16 +36,14 @@ registerWidget({
           { className: 'status-row' },
           el(
             'span',
-            {},
-            task.title,
-            overdueDays > 0
-              ? el('span', { className: 'text-small status-row__value--warn' }, ` ${overdueDays}d overdue`)
-              : null,
+            { className: 'today-row__body' },
+            el('span', {}, task.title),
+            el('span', { className: `text-small ${overdueDays > 0 ? 'status-row__value--warn' : 'text-muted'}` }, overdueDays > 0 ? `${overdueDays}d overdue` : 'Due today'),
           ),
           el(
             'button',
             {
-              className: 'btn',
+              className: 'btn today-act',
               'aria-label': `Complete ${task.title}`,
               onClick: async () => {
                 const { task: done } = await completeTask(task.id);
@@ -58,11 +56,11 @@ registerWidget({
                 });
               },
             },
-            svgIcon('check', { size: 18 }),
+            svgIcon('check', { size: 20 }),
           ),
         ),
       );
     }
-    container.append(el('p', {}, el('a', { className: 'text-small', href: '#/tasks' }, 'All tasks →')));
+    container.append(el('p', { className: 'widget__more' }, el('a', { className: 'text-small', href: '#/tasks' }, 'All tasks →')));
   },
 });

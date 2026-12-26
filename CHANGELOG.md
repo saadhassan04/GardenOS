@@ -14,6 +14,15 @@ Database schema versions are tracked independently in [DATABASE.md](DATABASE.md)
 
 ## [Unreleased]
 
+### Changed
+- **Dashboard redesigned** (app 1.6.0-dev.18): four headline numbers with context,
+  then care charts, the most overdue plants, tasks, harvests and photos in even
+  rows. Charts name their days and show each day's count on hover or tap; the
+  calendar's rows are real weekdays. Now in the computer's sidebar. Quick actions
+  and Platform status are off by default (Customize brings them back).
+- **Today on a computer** (app 1.6.0-dev.18): the summary is one band and plants to
+  water sit two across, so the page needs far less scrolling. The phone keeps its layout.
+
 ### Added
 - **Records page** (app 1.6.0-dev.17): in the computer's sidebar, and under More on
   the phone. *Journal*: everything ever logged, filtered by plant, type, date or

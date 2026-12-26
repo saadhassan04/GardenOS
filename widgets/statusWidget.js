@@ -15,6 +15,7 @@ registerWidget({
   id: 'status',
   title: 'Platform status',
   defaultOrder: 8,
+  offByDefault: true, // Settings shows this
   refreshOn: ['storage:quota-warning', 'backup:created', 'backup:restored'],
   async render(container) {
     const row = (label, value, modifier = '') =>

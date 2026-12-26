@@ -6,22 +6,22 @@
 
 import { el, svgIcon } from '../utils/dom.js';
 import { showToast } from '../components/Toast.js';
-import { listNeedsWatering, countNeverWatered } from '../services/careProfileService.js';
+import { listNeedsWatering } from '../services/careProfileService.js';
 import { logEvent, undoBatch } from '../services/careEventService.js';
 import { registerWidget } from './registry.js';
 
-const MAX_ROWS = 8;
+const MAX_ROWS = 4;
 
 registerWidget({
   id: 'needsAttention',
-  title: 'Needs attention',
-  defaultOrder: 1,
+  title: 'Most overdue',
+  defaultOrder: 2,
   refreshOn: ['events:logged', 'plant:created', 'plant:updated', 'plant:deleted'],
   async render(container) {
-    const [due, neverWatered] = await Promise.all([listNeedsWatering(), countNeverWatered()]);
+    const due = await listNeedsWatering();
     if (due.length === 0) {
       container.append(
-        el('p', { className: 'text-small text-muted' }, neverWatered ? 'Nothing is due.' : 'All watered per schedule. The garden approves.'),
+        el('p', { className: 'text-small text-muted' }, 'Nothing is due. The garden approves.'),
       );
     }
     for (const { plant, everyDays, daysSince } of due.slice(0, MAX_ROWS)) {
@@ -30,19 +30,15 @@ registerWidget({
           'div',
           { className: 'status-row' },
           el(
-            'span',
-            {},
-            el('a', { href: `#/plants/${plant.id}` }, plant.name),
-            el(
-              'span',
-              { className: 'text-small text-muted' },
-              ` — ${daysSince} days ago (every ${everyDays})`,
-            ),
+            'a',
+            { className: 'today-row__body', href: `#/plants/${plant.id}` },
+            el('span', {}, plant.name),
+            el('span', { className: 'text-small text-muted' }, `Watered ${daysSince}d ago · every ${everyDays}d`),
           ),
           el(
             'button',
             {
-              className: 'btn',
+              className: 'btn today-act',
               'aria-label': `Log watering for ${plant.name}`,
               onClick: async () => {
                 const { batchId } = await logEvent(plant.id, 'watering');
@@ -55,20 +51,13 @@ registerWidget({
                 });
               },
             },
-            svgIcon('drop', { size: 18 }),
+            svgIcon('drop', { size: 20 }),
           ),
         ),
       );
     }
-    if (due.length > MAX_ROWS) {
-      container.append(
-        el('p', { className: 'text-small text-muted' }, `…and ${due.length - MAX_ROWS} more.`),
-      );
-    }
-    if (neverWatered > 0) {
-      container.append(
-        el('p', { className: 'text-small text-muted' }, `${neverWatered} with no watering history yet. `, el('a', { href: '#/' }, 'Start on Today')),
-      );
-    }
+    container.append(
+      el('p', { className: 'widget__more' }, el('a', { className: 'text-small', href: '#/' }, due.length > MAX_ROWS ? `See all ${due.length} on Today →` : 'Open Today →')),
+    );
   },
 });

@@ -96,7 +96,7 @@ Rules: user-adjustable base size (Settings) scales the whole ramp via `rem` · l
 
 **Forms** — labels always visible above fields (no placeholder-as-label). Inputs on surface-2, 44 px min height, `--radius-s`. Inline validation on blur, error text + icon below field in danger color. Date fields default to *today*, one-tap "yesterday" chip (backdating is common). Steppers for quantities; segmented controls for ≤ 4 options; bottom-sheet pickers on mobile. Every logging form submits with ≤ 1 required field.
 
-**Charts** (canvas, no libraries) — bar, line, heatmap-calendar. Semantic care colors; axis text `--text-small` muted; tabular numerals; empty state = friendly message + "log your first…" CTA; provide data table alternative (a11y). No 3D, no gradients-for-decoration.
+**Charts** (plain elements, no libraries) — bar, line, heatmap-calendar. Semantic care colors; axis text `--text-small` muted; tabular numerals; empty state = friendly message + "log your first…" CTA; provide data table alternative (a11y). No 3D, no gradients-for-decoration.
 
 **Icons** — single SVG sprite in `assets/icons/`, outline style, 1.5 px stroke, 24 px grid (20 px compact). Care-event icons: 💧 drop (water), leaf-plus (fertilize), pot (repot), scissors (prune), bug (pest), spray (treat), basket (harvest), camera, note. Decorative icons `aria-hidden`; functional icons labeled.
 

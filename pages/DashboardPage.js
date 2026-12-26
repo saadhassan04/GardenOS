@@ -47,7 +47,7 @@ function build(page) {
     el(
       'header',
       { className: 'page-header page-header--split' },
-      el('h1', {}, 'Dashboard'),
+      el('div', { className: 'today-hero' }, el('h1', {}, 'Dashboard'), el('p', { className: 'text-small text-muted' }, 'How the garden is doing')),
       el(
         'button',
         { className: 'btn', onClick: () => customizeFlow(() => { teardown(); build(page); }) },
@@ -72,19 +72,24 @@ function build(page) {
     grid.append(
       el(
         'section',
-        { className: `card widget${spec.wide ? ' widget--wide' : ''}` },
-        el('span', { className: 'text-caption' }, spec.title),
+        { className: `widget${spec.bare ? '' : ' card'}${spec.size ? ` widget--${spec.size}` : ''}`, 'aria-label': spec.title },
+        spec.bare ? null : el('h2', { className: 'widget__title' }, spec.title),
         body,
       ),
     );
 
+    let latest = 0;
     const paint = async () => {
-      clear(body);
+      const id = ++latest;
+      const fresh = el('div', {});
       try {
-        await spec.render(body);
+        await spec.render(fresh);
       } catch (error) {
         logger.error(`Widget "${spec.id}" failed to render`, { error: error.message });
-        body.append(el('p', { className: 'text-small text-muted' }, `Unavailable: ${error.message}`));
+        fresh.append(el('p', { className: 'text-small text-muted' }, `Unavailable: ${error.message}`));
+      }
+      if (id === latest) { // swapped in one go: no flicker, no doubled rows
+        body.replaceChildren(...fresh.childNodes);
       }
     };
     paint();

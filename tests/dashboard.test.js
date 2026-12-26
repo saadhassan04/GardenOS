@@ -64,6 +64,13 @@ test('should order, toggle, and persist dashboard widgets via the registry', asy
   assertEqual(settings.map((s) => s.spec.id), ['gamma', 'alpha', 'beta']);
   assertEqual(settings.find((s) => s.spec.id === 'alpha').enabled, false);
 
+  // Off by default, until the user turns it on; their choice then sticks.
+  setSetting('dashboardLayout', null);
+  registerWidget({ id: 'extra', title: 'Extra', defaultOrder: 4, offByDefault: true, render });
+  assert(!getActiveWidgets().some((w) => w.id === 'extra'));
+  saveLayout({ order: ['alpha', 'beta', 'gamma', 'extra'], disabled: [] });
+  assert(getActiveWidgets().some((w) => w.id === 'extra'));
+
   setSetting('dashboardLayout', null); // leave no residue for the app
 });
 

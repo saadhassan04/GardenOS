@@ -16,7 +16,8 @@ const SHORTCUTS = [
 registerWidget({
   id: 'quickLog',
   title: 'Quick actions',
-  defaultOrder: 2,
+  defaultOrder: 7,
+  offByDefault: true,
   render(container) {
     container.append(
       el(

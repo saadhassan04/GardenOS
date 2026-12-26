@@ -38,7 +38,7 @@ function teardown() {
 export function renderTodayPage() {
   teardown();
 
-  const summary = el('div', {}, el('div', { className: 'skeleton' }));
+  const summary = el('div', { className: 'today-summary-band' }, el('div', { className: 'skeleton' }));
   const banner = el('div', {});
   const sections = {
     water: el('section', { className: 'page-section' }),
@@ -233,7 +233,7 @@ function paintWater(section, { groups, noHistory }) {
     const ids = waterIds(group.items);
     return el(
       'div',
-      { className: 'card today-group' },
+      { className: 'card today-group today-group--pairs' },
       el(
         'div',
         { className: 'status-row today-group__head' },

@@ -10,10 +10,10 @@ import { registerWidget } from './registry.js';
 registerWidget({
   id: 'recentHarvests',
   title: 'Recent harvests',
-  defaultOrder: 5,
+  defaultOrder: 4,
   refreshOn: ['harvest:logged', 'backup:restored'],
   async render(container) {
-    const harvests = await listRecentHarvests(5);
+    const harvests = await listRecentHarvests(4);
     if (harvests.length === 0) {
       container.append(
         el('p', { className: 'text-small text-muted' }, 'No harvests yet — they land here basket by basket.'),

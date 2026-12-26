@@ -1,126 +1,113 @@
 /**
- * Canvas chart primitives (UI layer, L5) — UI_GUIDELINES.md §7 Charts,
- * T-072. No chart libraries (ADR-0001): a bar chart and a calendar
- * heatmap, DPR-crisp, colored from design tokens, with a visually-hidden
- * text alternative for screen readers (WCAG).
+ * Chart primitives (UI layer, L5) — UI_GUIDELINES.md §7 Charts, T-072.
+ * No chart libraries (ADR-0001): a bar chart and a calendar heatmap built
+ * from plain elements, so theme colours apply by themselves and every mark
+ * can show its value on hover, tap or keyboard focus. Sizes go through the
+ * CSSOM because the CSP blocks inline style attributes.
  */
 
 import { el } from '../utils/dom.js';
 
-function token(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
+const asDate = (key) => new Date(`${key}T12:00:00`);
+const format = (key, options) => asDate(key).toLocaleDateString('en-GB', options);
+const describe = (day, noun) =>
+  `${format(day.date, { weekday: 'short', day: 'numeric', month: 'short' })}: ${day.count} ${noun}${day.count === 1 ? '' : 's'}`;
 
-function prepareCanvas(canvas, cssWidth, cssHeight) {
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(cssWidth * dpr);
-  canvas.height = Math.round(cssHeight * dpr);
-  canvas.style.width = `${cssWidth}px`;
-  canvas.style.height = `${cssHeight}px`;
-  const ctx = canvas.getContext('2d');
-  ctx.scale(dpr, dpr);
-  return ctx;
-}
-
-/**
- * Vertical bar chart for short daily series.
- * @param {{date: string, count: number}[]} series oldest → newest
- * @param {{height?: number, ariaLabel: string}} options
- * @returns {HTMLElement} a container with canvas + hidden text alternative
- */
-export function barChart(series, { height = 120, ariaLabel } = {}) {
-  const container = el('div', { className: 'chart' });
-  const canvas = el('canvas', { role: 'img', 'aria-label': ariaLabel });
-  container.append(canvas, textAlternative(series));
-
-  const draw = () => {
-    const width = container.clientWidth || 280;
-    const ctx = prepareCanvas(canvas, width, height);
-    const primary = token('--color-primary');
-    const muted = token('--color-text-muted');
-    const surface = token('--color-surface-2');
-
-    const max = Math.max(1, ...series.map((d) => d.count));
-    const padBottom = 18;
-    const plotHeight = height - padBottom - 4;
-    const step = width / series.length;
-    const barWidth = Math.max(3, Math.min(24, step - 4));
-
-    ctx.font = '11px -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-
-    series.forEach((day, i) => {
-      const x = i * step + step / 2;
-      const barHeight = Math.round((day.count / max) * plotHeight);
-      ctx.fillStyle = day.count === 0 ? surface : primary;
-      ctx.fillRect(
-        x - barWidth / 2,
-        4 + plotHeight - Math.max(barHeight, 2),
-        barWidth,
-        Math.max(barHeight, 2),
-      );
-      // Day-of-month labels, thinned to avoid crowding.
-      if (i % Math.ceil(series.length / 7) === 0) {
-        ctx.fillStyle = muted;
-        ctx.fillText(day.date.slice(8, 10), x, height - 4);
-      }
-    });
+/** One shared line under a chart that names the mark being pointed at. */
+function readout(resting) {
+  const line = el('p', { className: 'chart__readout text-small text-muted' }, resting);
+  const show = (event) => {
+    line.textContent = event.target.closest('[data-tip]')?.dataset.tip ?? resting;
   };
-
-  // Draw after insertion (needs clientWidth); microtask is enough.
-  queueMicrotask(draw);
-  return container;
+  const watch = (plot) => {
+    for (const type of ['pointerover', 'click']) {
+      plot.addEventListener(type, show);
+    }
+    plot.addEventListener('pointerleave', () => { line.textContent = resting; });
+  };
+  return { line, watch };
 }
 
 /**
- * Calendar heatmap (weeks × 7) of daily activity, oldest week first.
- * @param {{date: string, count: number}[]} series oldest → newest, length % 7 free
- * @param {{ariaLabel: string}} options
+ * Vertical bar chart for a short daily series. The highest day and today are labelled.
+ * @param {{date: string, count: number}[]} series oldest → newest
+ * @param {{ariaLabel: string, noun: string, resting: string}} options
  * @returns {HTMLElement}
  */
-export function calendarHeatmap(series, { ariaLabel } = {}) {
-  const container = el('div', { className: 'chart' });
-  const canvas = el('canvas', { role: 'img', 'aria-label': ariaLabel });
-  container.append(canvas, textAlternative(series));
-
-  const draw = () => {
-    const weeks = Math.ceil(series.length / 7);
-    const cell = 12;
-    const gap = 3;
-    const width = weeks * (cell + gap);
-    const height = 7 * (cell + gap);
-    const ctx = prepareCanvas(canvas, width, height);
-
-    const primary = token('--color-primary');
-    const surface = token('--color-surface-2');
-    const max = Math.max(1, ...series.map((d) => d.count));
-
-    series.forEach((day, i) => {
-      const week = Math.floor(i / 7);
-      const dow = i % 7;
-      if (day.count === 0) {
-        ctx.fillStyle = surface;
-        ctx.globalAlpha = 1;
-      } else {
-        ctx.fillStyle = primary;
-        ctx.globalAlpha = 0.25 + 0.75 * (day.count / max);
-      }
-      ctx.beginPath();
-      ctx.roundRect(week * (cell + gap), dow * (cell + gap), cell, cell, 3);
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
-  };
-
-  queueMicrotask(draw);
-  return container;
+export function barChart(series, { ariaLabel, noun, resting }) {
+  const max = Math.max(1, ...series.map((day) => day.count));
+  const peak = series.findIndex((day) => day.count === max);
+  const { line, watch } = readout(resting);
+  const plot = el(
+    'div',
+    { className: 'bars', role: 'img', 'aria-label': ariaLabel },
+    ...series.map((day, i) => {
+      const fill = el('span', { className: 'bars__fill' });
+      fill.style.height = `${(day.count / max) * 100}%`;
+      const last = i === series.length - 1;
+      const labelled = day.count > 0 && (i === peak || last);
+      return el(
+        'div',
+        { className: 'bars__day', dataset: { tip: describe(day, noun) } },
+        el('span', { className: 'bars__plot' }, labelled ? el('span', { className: 'bars__value' }, String(day.count)) : null, fill),
+        // Every other day is named, counting back from today, so labels never crowd.
+        el('span', { className: 'bars__label' }, last ? 'Today' : (series.length - 1 - i) % 2 ? '' : format(day.date, { day: 'numeric' })),
+      );
+    }),
+  );
+  watch(plot);
+  return el('div', { className: 'chart' }, plot, line, textAlternative(series));
 }
 
-/** Data table alternative for assistive tech (UI_GUIDELINES.md §10). */
+/**
+ * Calendar heatmap: one column per week, one row per weekday.
+ * @param {{date: string, count: number}[]} series oldest → newest, starting on the first day of a week
+ * @param {{ariaLabel: string, noun: string, resting: string}} options
+ * @returns {HTMLElement}
+ */
+export function calendarHeatmap(series, { ariaLabel, noun, resting }) {
+  const max = Math.max(1, ...series.map((day) => day.count));
+  const { line, watch } = readout(resting);
+  const grid = el('div', { className: 'heat', role: 'img', 'aria-label': ariaLabel });
+  const place = (node, column, row) => {
+    node.style.gridColumn = String(column);
+    node.style.gridRow = String(row);
+    grid.append(node);
+  };
+  for (const row of [0, 2, 4]) {
+    place(el('span', { className: 'heat__label' }, format(series[row].date, { weekday: 'short' })), 1, row + 2);
+  }
+  let month = '';
+  let lastLabel = -9;
+  series.forEach((day, i) => {
+    const week = Math.floor(i / 7);
+    const name = format(day.date, { month: 'short' });
+    if (i % 7 === 0 && name !== month) {
+      month = name;
+      if (week - lastLabel >= 3) { // a month that starts right after the first column would overlap
+        place(el('span', { className: 'heat__label heat__label--month' }, name), week + 2, 1);
+        lastLabel = week;
+      }
+    }
+    const level = day.count === 0 ? 0 : Math.ceil((day.count / max) * 4);
+    place(el('span', { className: `heat__cell heat__cell--${level}`, dataset: { tip: describe(day, noun) } }), week + 2, (i % 7) + 2);
+  });
+  watch(grid);
+  const legend = el(
+    'span',
+    { className: 'heat__legend text-small text-muted', 'aria-hidden': 'true' },
+    'Less',
+    ...[0, 1, 2, 3, 4].map((level) => el('span', { className: `heat__cell heat__cell--${level}` })),
+    'More',
+  );
+  return el('div', { className: 'chart' }, grid, el('div', { className: 'heat__foot' }, line, legend), textAlternative(series));
+}
+
+/** Data alternative for assistive tech (UI_GUIDELINES.md §10). */
 function textAlternative(series) {
-  const active = series.filter((d) => d.count > 0);
+  const active = series.filter((day) => day.count > 0);
   const summary = active.length === 0
     ? 'No activity in this period.'
-    : active.map((d) => `${d.date}: ${d.count}`).join(', ');
+    : active.map((day) => `${day.date}: ${day.count}`).join(', ');
   return el('span', { className: 'visually-hidden' }, summary);
 }

@@ -14,7 +14,9 @@ import { ValidationError } from '../utils/errors.js';
  * @property {string} id stable identifier (persisted in layout)
  * @property {string} title section caption
  * @property {number} defaultOrder lower renders first
- * @property {boolean} [wide] spans the full grid width
+ * @property {'full'|'large'} [size] whole row, or two thirds of it (default: one third)
+ * @property {boolean} [bare] draws its own cards; no frame or caption around it
+ * @property {boolean} [offByDefault] shown only once the user turns it on in Customize
  * @property {(container: HTMLElement) => void|Promise<void>} render
  * @property {string[]} [refreshOn] bus topics that re-render this widget
  */
@@ -38,16 +40,7 @@ export function registerWidget(spec) {
  * @returns {WidgetSpec[]}
  */
 export function getActiveWidgets() {
-  const layout = getSetting('dashboardLayout');
-  const disabled = new Set(layout?.disabled ?? []);
-  const order = layout?.order ?? [];
-  const position = (spec) => {
-    const index = order.indexOf(spec.id);
-    return index === -1 ? 1000 + spec.defaultOrder : index;
-  };
-  return [...registry.values()]
-    .filter((spec) => !disabled.has(spec.id))
-    .sort((a, b) => position(a) - position(b));
+  return getWidgetSettings().filter(({ enabled }) => enabled).map(({ spec }) => spec);
 }
 
 /** Every registered widget in effective order, with its enabled state. */
@@ -61,7 +54,8 @@ export function getWidgetSettings() {
   };
   return [...registry.values()]
     .sort((a, b) => position(a) - position(b))
-    .map((spec) => ({ spec, enabled: !disabled.has(spec.id) }));
+    // A saved layout lists every widget, so the default applies only until then.
+    .map((spec) => ({ spec, enabled: order.includes(spec.id) ? !disabled.has(spec.id) : !spec.offByDefault }));
 }
 
 /**

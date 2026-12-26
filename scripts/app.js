@@ -193,6 +193,7 @@ async function bootstrap() {
   // the `wide` ones too. Everything else lives under More.
   mountNavigation(document.getElementById('app-nav'), [
     { label: 'Today', path: '/', icon: 'home' },
+    { label: 'Dashboard', path: '/dashboard', icon: 'grid', wide: true },
     { label: 'Plants', path: '/plants', icon: 'leaf' },
     { label: 'Tasks', path: '/tasks', icon: 'calendar' },
     { label: 'Kitchen', path: '/kitchen', icon: 'basket' },

@@ -11,9 +11,10 @@ registerWidget({
   id: 'recentPhotos',
   title: 'Recent photos',
   defaultOrder: 6,
+  size: 'full',
   refreshOn: ['image:added', 'image:removed', 'backup:restored'],
   async render(container) {
-    const { items } = await getAllPhotos({ limit: 6 });
+    const { items } = await getAllPhotos({ limit: 12 });
     if (items.length === 0) {
       container.append(
         el('p', { className: 'text-small text-muted' }, 'No photos yet. ', el('a', { href: '#/gallery' }, 'Capture the first')),
