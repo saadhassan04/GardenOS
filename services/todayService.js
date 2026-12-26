@@ -10,7 +10,7 @@ import { listLocations } from './locationsService.js';
 import { listActivePests } from './pestService.js';
 import { listTreatmentsForPest } from './treatmentService.js';
 import { getInbox } from './taskSchedulerService.js';
-import { lastFeeding } from './fertilizerService.js';
+import { calendarDays } from '../utils/dates.js';
 
 /**
  * @param {{plants: object[], profiles: object[], locations: object[],
@@ -25,7 +25,7 @@ export function buildToday({ plants, profiles, locations, tasks, pests }, now) {
 
   const groupMap = new Map();
   const noHistory = [];
-  const feed = [];
+  const feed = new Map(); // plant id → item
   const neverFed = [];
   const tomorrow = { water: 0, feed: 0 };
 
@@ -61,7 +61,7 @@ export function buildToday({ plants, profiles, locations, tasks, pests }, now) {
         tomorrow.feed += 1;
       }
       if (fertilize.daysUntil <= 0) {
-        feed.push({ plant, everyDays: fertilize.everyDays, overdueDays: -fertilize.daysUntil, lastAt: plant.derived.lastFertilizedAt });
+        feed.set(plant.id, { plant, overdueDays: -fertilize.daysUntil, lastAt: plant.derived.lastFertilizedAt });
       }
     }
   }
@@ -72,7 +72,6 @@ export function buildToday({ plants, profiles, locations, tasks, pests }, now) {
     group.dueCount = group.items.filter((item) => !item.done).length;
   }
   groups.sort((a, b) => b.dueCount - a.dueCount || a.location.localeCompare(b.location));
-  feed.sort((a, b) => b.overdueDays - a.overdueDays);
 
   const plantName = new Map(plants.map((p) => [p.id, p.name]));
   const problems = pests
@@ -90,16 +89,35 @@ export function buildToday({ plants, profiles, locations, tasks, pests }, now) {
   const dueTasks = tasks.filter((task) =>
     task.taskType !== 'watering' || !task.plantIds.length || task.plantIds.some((id) => !inWaterList.has(id)));
 
+  // Feeding is one list per place, whether the care schedule or a task asks for it.
+  const plantById = new Map(plants.map((p) => [p.id, p]));
+  const otherTasks = [];
+  for (const task of dueTasks) {
+    const plant = task.taskType === 'fertilizing' && task.plantIds.length === 1 ? plantById.get(task.plantIds[0]) : null;
+    if (!plant) {
+      otherTasks.push(task);
+    } else if (!feed.has(plant.id)) {
+      feed.set(plant.id, { plant, overdueDays: calendarDays(task.dueAt, now), lastAt: plant.derived?.lastFertilizedAt ?? null });
+    }
+  }
+  const feedByPlace = new Map();
+  for (const item of [...feed.values()].sort((a, b) => b.overdueDays - a.overdueDays || a.plant.name.localeCompare(b.plant.name))) {
+    const location = locationName.get(item.plant.locationId) ?? 'No location';
+    feedByPlace.set(location, [...(feedByPlace.get(location) ?? []), item]);
+  }
+  const feedGroups = [...feedByPlace].map(([location, items]) => ({ location, items }))
+    .sort((a, b) => b.items.length - a.items.length || a.location.localeCompare(b.location));
+
   const waterDue = groups.reduce((n, g) => n + g.dueCount, 0);
   const waterTotal = groups.reduce((n, g) => n + g.items.length, 0);
   return {
     water: { groups, noHistory },
-    feed,
-    neverFed,
+    feed: feedGroups,
+    neverFed: neverFed.filter((plant) => !feed.has(plant.id)),
     problems,
-    tasks: dueTasks,
+    tasks: otherTasks,
     tomorrow,
-    counts: { water: waterDue, waterTotal, feed: feed.length, problems: problems.length },
+    counts: { water: waterDue, waterTotal, feed: feed.size, problems: problems.length },
   };
 }
 
@@ -115,9 +133,5 @@ export async function getToday(now = new Date()) {
   for (const pest of pests) {
     pest.lastTreatment = (await listTreatmentsForPest(pest.id))[0] ?? null;
   }
-  const today = buildToday({ plants, profiles, locations, tasks: [...inbox.overdue, ...inbox.dueToday], pests }, now);
-  for (const item of today.feed) {
-    item.last = await lastFeeding(item.plant.id);
-  }
-  return today;
+  return buildToday({ plants, profiles, locations, tasks: [...inbox.overdue, ...inbox.dueToday], pests }, now);
 }

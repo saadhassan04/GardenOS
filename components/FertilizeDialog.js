@@ -8,7 +8,7 @@ import { el } from '../utils/dom.js';
 import { FERTILIZER_METHODS } from '../config/registries.js';
 import { localDateString, dateToOccurredAt } from '../utils/dates.js';
 import { logWithUndo } from './logWithUndo.js';
-import { logBulk } from '../services/careEventService.js';
+import { logFeeding, undoFeeding } from '../services/taskSchedulerService.js';
 import { listUsedProducts, defaultsForPlant, describeFeeding } from '../services/fertilizerService.js';
 
 
@@ -28,7 +28,7 @@ export async function feedFlow(plantIds, name = null) {
   if (!entry) {
     return false;
   }
-  await logWithUndo(() => logBulk(plantIds, 'fertilizing', entry), `Fed ${label}: ${entry.data.product}`);
+  await logWithUndo(() => logFeeding(plantIds, entry), `Fed ${label}: ${entry.data.product}`, undoFeeding);
   return true;
 }
 

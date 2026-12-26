@@ -54,7 +54,7 @@ test('should bucket plants into overdue, due, done-today, no-history and tomorro
   assertEqual(today.counts.waterTotal, 6); // 2 due + 4 done today
   assertEqual(today.water.noHistory.map((p) => p.name).join(), 'Unknown');
   assertEqual(today.tomorrow.water, 1);
-  assertEqual(today.feed.map((f) => f.plant.name).join(), 'Fed');
+  assertEqual(today.feed.flatMap((g) => g.items.map((f) => f.plant.name)).join(), 'Fed');
   assertEqual(today.tasks.map((t) => t.id).join(), 'c');
   assertEqual(today.problems.map((p) => p.pest.id).join(), 'p2,p1'); // untreated first
   assertEqual(today.neverFed.map((p) => p.name).join(), 'Never fed', 'never-fed plants are listed, not hidden');
@@ -83,4 +83,19 @@ test('should show a watering task on Today unless its plants are already in the 
   assertEqual(run(['Due']), 0, 'already listed under Water');
   assertEqual(run(['Not due']), 1, 'otherwise the badge would count a task no screen shows');
   assertEqual(run(['Due', 'Not due']), 1);
+});
+
+test('should gather feeding tasks by place, and leave other tasks alone', () => {
+  const today = buildToday({
+    plants: [plant('A', ago(1), { careOverrides: { fertilizeEveryDays: 30 }, fed: ago(40) }), plant('B', ago(1))], // A is due both ways: listed once
+    profiles: [], locations: [{ id: 'roof', name: 'Rooftop' }], pests: [],
+    tasks: [
+      { id: 'a', taskType: 'fertilizing', plantIds: ['A'] },
+      { id: 'b', taskType: 'fertilizing', plantIds: ['B'] },
+      { id: 'both', taskType: 'fertilizing', plantIds: ['A', 'B'] },
+      { id: 'dormant', taskType: 'fertilizing', plantIds: ['not active'] },
+    ],
+  }, NOW);
+  assertEqual(today.feed.map((g) => `${g.location}:${g.items.length}`).join(), 'Rooftop:2');
+  assertEqual(today.tasks.map((t) => t.id).join(), 'both,dormant', 'nothing due disappears');
 });

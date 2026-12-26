@@ -9,7 +9,7 @@ import { el, svgIcon } from '../utils/dom.js';
 import { getSetting, setSetting } from '../storage/settings.js';
 import { showToast } from '../components/Toast.js';
 import { confirmDialog } from '../components/ConfirmDialog.js';
-import { triggerDownload, pickFile, tryShare, canShareFiles } from '../components/fileTransfer.js';
+import { triggerDownload, pickFile, canShareFile, shareFile } from '../components/fileTransfer.js';
 import { APP_VERSION } from '../config/constants.js';
 import { formatBytes, formatPercent } from '../utils/format.js';
 import { logger } from '../utils/logger.js';
@@ -201,23 +201,8 @@ function backupSection() {
   };
   refreshStatus();
 
-  const sendLabel = canShareFiles() ? 'Send backup…' : 'Download backup';
-  // A backup that was built but could not be shared yet: the browser needs a
-  // fresh tap to open the share sheet, so the second tap shares this one.
-  let ready = null;
-  const finish = (result, backup) => {
-    ready = null;
-    downloadButton.textContent = sendLabel;
-    if (result === 'cancelled') {
-      return;
-    }
-    if (result === 'shared') {
-      showToast('Backup sent');
-      return;
-    }
-    triggerDownload(backup.blob, backup.filename);
-    showToast('Could not open the share sheet — saved to Downloads instead');
-  };
+  // Always save first, so there is a file to find whatever sharing does.
+  const outcome = el('div', { className: 'stack', role: 'status' });
   const downloadButton = el(
     'button',
     {
@@ -225,25 +210,25 @@ function backupSection() {
       onClick: async () => {
         downloadButton.disabled = true;
         try {
-          if (ready) {
-            const backup = ready;
-            finish(await tryShare(backup.blob, backup.filename), backup);
-            return;
-          }
-          const backup = await createBackup();
+          const { blob, filename } = await createBackup();
+          triggerDownload(blob, filename);
           refreshStatus();
-          if (!canShareFiles()) {
-            triggerDownload(backup.blob, backup.filename);
-            showToast('Backup downloaded — keep a copy off this device');
-            return;
-          }
-          const result = await tryShare(backup.blob, backup.filename);
-          if (result === 'blocked') {
-            ready = backup;
-            downloadButton.textContent = 'Backup ready — tap to share';
-            return;
-          }
-          finish(result, backup);
+          const line = el('p', { className: 'text-small' }, `Saved to this device's Downloads: ${filename} (${formatBytes(blob.size)})`);
+          const share = canShareFile(blob, filename)
+            ? el('button', {
+              className: 'btn',
+              onClick: async () => {
+                const result = await shareFile(blob, filename);
+                if (result === 'failed') {
+                  share.remove();
+                  line.textContent = `This phone would not share it from here. The file is safe: open your Files app, go to Downloads and share ${filename} from there.`;
+                } else if (result === 'shared') {
+                  showToast('Backup sent');
+                }
+              },
+            }, 'Share this backup…')
+            : null;
+          outcome.replaceChildren(...[line, share].filter(Boolean));
         } catch (error) {
           logger.error('Backup failed', { error: error.message });
           showToast(`Backup failed: ${error.message}`);
@@ -252,7 +237,7 @@ function backupSection() {
         }
       },
     },
-    sendLabel,
+    'Save backup',
   );
 
   const restoreButton = el(
@@ -275,8 +260,8 @@ function backupSection() {
       el(
         'ol',
         { className: 'text-small' },
-        el('li', {}, 'On the phone: tap "Send backup…" and pick Drive, email or WhatsApp.'),
-        el('li', {}, 'On the computer: open the same GardenOS page, download that file.'),
+        el('li', {}, 'On the phone: tap "Save backup". Then share that file to yourself, from here or from the Files app under Downloads.'),
+        el('li', {}, 'On the computer: download the file you sent.'),
         el('li', {}, 'In GardenOS on the computer: click "Bring in data…" and pick the file.'),
       ),
       el('p', { className: 'text-small text-muted' }, 'This combines the two gardens, so you can log on either device. Do the same in the other direction to update the phone.'),
@@ -288,6 +273,7 @@ function backupSection() {
       el('button', { className: 'btn', onClick: () => runMergeFlow(refreshStatus) }, 'Bring in data…'),
       restoreButton,
     ),
+    outcome,
     selectField('Remind me to back up', 'backupReminderDays', [
       ['7', 'Every 7 days'],
       ['14', 'Every 14 days'],
@@ -299,7 +285,7 @@ function backupSection() {
 
 /** Pick a backup file and check it. Tells the owner why when it cannot be used. */
 async function pickArchive() {
-  const file = await pickFile('.json,application/json');
+  const file = await pickFile('.json,.txt,application/json,text/plain');
   if (!file) {
     return null;
   }

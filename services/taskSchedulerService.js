@@ -169,6 +169,39 @@ export async function undoComplete(taskId) {
 }
 
 /**
+ * Log one feeding for these plants and close the feeding tasks it settles, so
+ * the same work is never asked for twice.
+ * @param {string[]} plantIds
+ * @param {{occurredAt?: string, data?: object}} entry
+ * @returns {Promise<{batchId: string, taskIds: string[]}>} pass to `undoFeeding`
+ */
+export async function logFeeding(plantIds, entry) {
+  const { batchId } = await logBulk(plantIds, 'fertilizing', entry);
+  const endOfDay = new Date(entry.occurredAt ?? Date.now());
+  endOfDay.setHours(23, 59, 59, 999);
+  const { items } = await taskRepository.query({
+    index: 'status_dueAt',
+    range: IDBKeyRange.bound(['pending', ''], ['pending', endOfDay.toISOString()]),
+    limit: 500,
+  });
+  const fed = new Set(plantIds);
+  const settled = items.filter((task) =>
+    task.taskType === 'fertilizing' && task.plantIds.length > 0 && task.plantIds.every((id) => fed.has(id)));
+  for (const task of settled) {
+    await completeTask(task.id, { logCareEvent: false });
+  }
+  return { batchId, taskIds: settled.map((task) => task.id) };
+}
+
+/** @param {{batchId: string, taskIds: string[]}} feeding */
+export async function undoFeeding({ batchId, taskIds }) {
+  for (const id of taskIds) {
+    await undoComplete(id);
+  }
+  await undoBatch(batchId);
+}
+
+/**
  * Skip this occurrence without logging anything; the series continues.
  * @param {string} taskId
  * @returns {Promise<{task: object, nextTask: object|null}>}

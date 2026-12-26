@@ -1664,6 +1664,11 @@
   border-radius: inherit;
 }
 
+/* Long plant names must not push the page wider than the screen. */
+.today-cols > * {
+  min-width: 0;
+}
+
 /* ---- Folded groups: one line until you open it ---- */
 .fold > summary,
 .today-fold__toggle {

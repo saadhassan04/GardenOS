@@ -10,6 +10,8 @@ import { STORES } from '../database/stores.js';
 import { Repository } from '../database/Repository.js';
 import { computeNextDueAt } from '../services/recurrence.js';
 import {
+  logFeeding,
+  undoFeeding,
   createTask,
   getTask,
   completeTask,
@@ -175,4 +177,23 @@ test('should hide tasks of archived plants, offer to remove them, and undo a ski
   await undoSkip(keep.id);
   assertEqual((await getTask(keep.id)).status, 'pending');
   assertEqual(await getTask(nextTask.id), null);
+});
+
+test('should close the feeding tasks a logged feeding settles, and reopen them on undo', async () => {
+  await clearTasks();
+  const [fed, other] = [await createPlant({ name: 'Fed one' }), await createPlant({ name: 'Other' })];
+  const recurrence = { pattern: 'everyNDays', interval: 30 };
+  const make = (plantIds, days) => createTask({ title: 'Fertilize', taskType: 'fertilizing', plantIds, recurrence, dueAt: new Date(Date.now() + days * 86_400_000).toISOString() });
+  await make([fed.id], -5);
+  await make([other.id], -5);
+  await make([fed.id], 9); // not due: stays
+
+  const result = await logFeeding([fed.id], { data: { product: 'Compost' } });
+  assertEqual(result.taskIds.length, 1);
+  assertEqual((await getInbox()).dueCount, 1, 'only the other plant is still due');
+  assertEqual((await getTimeline(fed.id)).items.length, 1, 'one feeding is logged, not two');
+
+  await undoFeeding(result);
+  assertEqual((await getInbox()).dueCount, 2);
+  assertEqual((await getTimeline(fed.id)).items.length, 0);
 });

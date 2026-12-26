@@ -15,6 +15,13 @@ Database schema versions are tracked independently in [DATABASE.md](DATABASE.md)
 ## [Unreleased]
 
 ### Changed
+- **Feeding by place** (app 1.6.0-dev.20): Today lists feeding once, as one card
+  per place, instead of once from the schedule and again as a task per plant. Logging
+  a feeding closes its task (Undo reopens it). Long problem lists fold.
+- **Save backup** (app 1.6.0-dev.20) always saves the file first and says where it is;
+  phones get a separate Share button when they can share it. Before, a garden with
+  many photos could fail to send without saying clearly where the file went.
+- Fixed Today running off the right edge on a computer when a place has many plants.
 - **Simpler app** (app 1.6.0-dev.19): the same five places on phone and computer
   (Today, Plants, Kitchen, Dashboard, More), and More in two short groups. Today
   shows one card per place with one button to water it; plants unfold on request,

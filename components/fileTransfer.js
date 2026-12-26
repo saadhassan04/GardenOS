@@ -21,41 +21,38 @@ export function triggerDownload(blob, filename) {
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** Chromium refuses to share more than 50 MB, whatever app you pick. */
+const CHROMIUM_SHARE_LIMIT = 50 * 1024 * 1024;
+
 /**
- * Offer a Blob to the phone's share sheet (Drive, WhatsApp, email, Nearby
- * Share…). Tries application/json, then text/plain: Android Chrome refuses
- * to share some types, and the filename keeps its .json extension either way.
- * @param {Blob} blob
- * @param {string} filename
- * @returns {Promise<'shared'|'cancelled'|'blocked'|'unsupported'>} `blocked`
- *   means the browser wants a fresh tap (the share must start within a few
- *   seconds of one, and building a big backup can outlast that).
+ * The file as this phone's share sheet accepts it, or null when it can't be
+ * shared. Chromium has no .json on its share list, so there it goes as .txt.
  */
-export async function tryShare(blob, filename) {
-  for (const type of ['application/json', 'text/plain']) {
-    const file = new File([blob], filename, { type });
-    if (!navigator.canShare?.({ files: [file] })) {
-      continue;
-    }
-    try {
-      await navigator.share({ files: [file], title: filename });
-      return 'shared';
-    } catch (error) {
-      if (error.name === 'AbortError') {
-        return 'cancelled';
-      }
-      if (error.name === 'NotAllowedError') {
-        return 'blocked';
-      }
-    }
+function shareable(blob, filename) {
+  if (!window.matchMedia('(pointer: coarse)').matches || (navigator.userAgentData && blob.size > CHROMIUM_SHARE_LIMIT)) {
+    return null;
   }
-  return 'unsupported';
+  const files = [
+    new File([blob], filename, { type: 'application/json' }),
+    new File([blob], `${filename}.txt`, { type: 'text/plain' }),
+  ];
+  return (navigator.userAgentData ? files.reverse() : files).find((file) => navigator.canShare?.({ files: [file] })) ?? null;
 }
 
-/** @returns {boolean} true when this browser offers a file share sheet (phones) */
-export function canShareFiles() {
-  return ['application/json', 'text/plain'].some((type) =>
-    navigator.canShare?.({ files: [new File(['{}'], 'x.json', { type })] }));
+/** @returns {boolean} whether to offer sharing for this file on this device */
+export const canShareFile = (blob, filename) => shareable(blob, filename) !== null;
+
+/**
+ * Open the phone's share sheet. Call it straight from a tap.
+ * @returns {Promise<'shared'|'cancelled'|'failed'>}
+ */
+export async function shareFile(blob, filename) {
+  try {
+    await navigator.share({ files: [shareable(blob, filename)], title: filename });
+    return 'shared';
+  } catch (error) {
+    return error.name === 'AbortError' ? 'cancelled' : 'failed';
+  }
 }
 
 /**

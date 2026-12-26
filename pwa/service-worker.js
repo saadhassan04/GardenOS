@@ -13,7 +13,7 @@
 
 /* eslint-env serviceworker */
 
-const CACHE_VERSION = 'gardenos-shell-v1.6.0-dev.19';
+const CACHE_VERSION = 'gardenos-shell-v1.6.0-dev.20';
 
 const PRECACHE_URLS = [
   './',

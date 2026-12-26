@@ -52,7 +52,7 @@ export function mountNavigation(container, items) {
     links[todayIndex].append(badge);
     bus.on('tasks:badge', ({ count }) => {
       if (count > 0) {
-        badge.textContent = String(count);
+        badge.textContent = count > 9 ? '9+' : String(count);
         badge.removeAttribute('hidden');
       } else {
         badge.setAttribute('hidden', '');
